@@ -18,8 +18,13 @@ Security notes:
 import hashlib
 import json
 import os
+import base64
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
+import wave
 import time
 import urllib.error
 import urllib.request
@@ -41,7 +46,10 @@ MAX_PROMPT_CHARS_PER_ITEM = 6_000
 MAX_SUMMARY_CHARS = 2_500
 TIMEOUT = 30
 # Tried in order until one works; all are on Gemini's free tier.
-FALLBACK_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"]
+FALLBACK_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+# Text-to-speech models for the AI audio summary, tried in order.
+TTS_MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]
+SITE_DIR = Path(__file__).resolve().parent.parent / "site"
 
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -186,8 +194,6 @@ SYSTEM_PROMPT = (
 
 
 def gemini_summary(items: list[dict], api_key: str, model: str) -> str:
-    if not re.fullmatch(r"[a-z0-9.\-]{1,60}", model):
-        raise ValueError("Invalid model name")
     blocks = []
     for n, it in enumerate(items, 1):
         blocks.append(
@@ -203,6 +209,19 @@ def gemini_summary(items: list[dict], api_key: str, model: str) -> str:
         }],
         "generationConfig": {"temperature": 0.2, "maxOutputTokens": 2048},
     }
+    data = gemini_post(model, body, api_key, timeout=60, retries=1)
+    parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
+    text = " ".join(p.get("text", "") for p in parts if isinstance(p, dict))
+    text = clean_summary(text)
+    if len(text) < 40:
+        raise RuntimeError("Gemini returned an empty summary")
+    return text
+
+
+def gemini_post(model: str, body: dict, api_key: str, timeout: int, retries: int) -> dict:
+    """POST to the Gemini API. Never logs the request, which carries the key."""
+    if not re.fullmatch(r"[a-z0-9.\-]{1,60}", model):
+        raise ValueError("Invalid model name")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     req = urllib.request.Request(
         url,
@@ -210,25 +229,70 @@ def gemini_summary(items: list[dict], api_key: str, model: str) -> str:
         headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
         method="POST",
     )
-    data = None
-    for attempt in range(2):
+    for attempt in range(retries + 1):
         try:
-            with urllib.request.urlopen(req, timeout=60) as resp:
-                data = json.loads(resp.read(2_000_000))
-            break
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return json.loads(resp.read(30_000_000))
         except urllib.error.HTTPError as e:
-            # Only the status code is logged, never the request (it holds the key).
-            if e.code in (429, 500, 502, 503, 504) and attempt < 1:
+            if e.code in (429, 500, 502, 503, 504) and attempt < retries:
                 log(f"Gemini busy (HTTP {e.code}), retrying in 20s...")
                 time.sleep(20)
                 continue
             raise RuntimeError(f"Gemini HTTP error {e.code}") from None
-    parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
-    text = " ".join(p.get("text", "") for p in parts if isinstance(p, dict))
-    text = clean_summary(text)
-    if len(text) < 40:
-        raise RuntimeError("Gemini returned an empty summary")
-    return text
+    raise RuntimeError("Gemini request failed")
+
+
+def gemini_tts(text: str, api_key: str, voice: str) -> bytes:
+    """Turn the summary into speech. Returns MP3 bytes (or WAV if ffmpeg is missing)."""
+    prompt = (
+        "Read the following aloud in a warm, clear and calm Indian English "
+        "newsreader voice, at a natural pace:\n\n" + text
+    )
+    body = {
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "responseModalities": ["AUDIO"],
+            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}},
+        },
+    }
+    last = None
+    for model in TTS_MODELS:
+        try:
+            log(f"Making audio with {model}...")
+            data = gemini_post(model, body, api_key, timeout=120, retries=0)
+            parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
+            inline = next((p["inlineData"] for p in parts if isinstance(p, dict) and "inlineData" in p), None)
+            if not inline:
+                raise RuntimeError("no audio in response")
+            pcm = base64.b64decode(inline.get("data", ""))
+            if len(pcm) < 10_000:
+                raise RuntimeError("audio too short")
+            m = re.search(r"rate=(\d+)", inline.get("mimeType", ""))
+            rate = int(m.group(1)) if m else 24000
+            return pcm_to_audio(pcm, rate)
+        except Exception as e:
+            last = e
+            log(f"WARNING: {model} audio failed ({type(e).__name__}: {e})")
+    raise RuntimeError(f"all audio models failed ({last})")
+
+
+def pcm_to_audio(pcm: bytes, rate: int) -> bytes:
+    with tempfile.TemporaryDirectory() as tmp:
+        wav_path = Path(tmp) / "a.wav"
+        with wave.open(str(wav_path), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(rate)
+            w.writeframes(pcm)
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            return wav_path.read_bytes()
+        mp3_path = Path(tmp) / "a.mp3"
+        subprocess.run(
+            [ffmpeg, "-y", "-loglevel", "error", "-i", str(wav_path), "-ac", "1", "-b:a", "48k", str(mp3_path)],
+            check=True, timeout=120,
+        )
+        return mp3_path.read_bytes()
 
 
 def extract_summary(items: list[dict]) -> str:
@@ -290,6 +354,29 @@ def main() -> int:
             log("WARNING: GEMINI_API_KEY not set; using opening lines instead")
         if briefing is None:
             briefing = {"kind": "extract", "text": extract_summary(covered), "covers": covers}
+
+    # AI audio for the summary: only made when the AI summary is new or audio is missing.
+    if briefing.get("kind") != "ai":
+        briefing.pop("audio", None)
+    if briefing.get("kind") == "ai" and api_key:
+        digest = hashlib.sha256(briefing["text"].encode("utf-8")).hexdigest()[:12]
+        prev_file = SITE_DIR / str(prev_brief.get("audio", "")).split("?")[0]
+        if prev_brief.get("audio_hash") == digest and prev_brief.get("audio") and prev_file.is_file():
+            briefing["audio"], briefing["audio_hash"] = prev_brief["audio"], digest
+        else:
+            try:
+                voice = os.environ.get("GEMINI_TTS_VOICE", "").strip() or "Kore"
+                if not re.fullmatch(r"[A-Za-z]{2,30}", voice):
+                    voice = "Kore"
+                audio = gemini_tts("Here is your RBI briefing. " + briefing["text"], api_key, voice)
+                ext = "wav" if audio[:4] == b"RIFF" else "mp3"
+                (SITE_DIR / f"briefing.{ext}").write_bytes(audio)
+                briefing["audio"] = f"briefing.{ext}?v={digest}"
+                briefing["audio_hash"] = digest
+                log(f"Wrote briefing.{ext} ({len(audio) // 1024} KB)")
+            except Exception as e:
+                log(f"WARNING: no AI audio today ({type(e).__name__}: {e}); the app will use the phone voice")
+                briefing.pop("audio", None)
 
     out = {
         "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
