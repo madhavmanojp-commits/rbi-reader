@@ -295,6 +295,13 @@ def pcm_to_audio(pcm: bytes, rate: int) -> bytes:
         return mp3_path.read_bytes()
 
 
+def remove_old_audio(keep: str) -> None:
+    """Delete earlier briefing audio files so they don't pile up in the repo."""
+    for f in SITE_DIR.glob("briefing.*"):
+        if f.name != keep and f.suffix in (".mp3", ".wav", ".m4a"):
+            f.unlink()
+
+
 def extract_summary(items: list[dict]) -> str:
     """Fallback when AI is unavailable: title plus opening lines."""
     pieces = []
@@ -363,6 +370,20 @@ def main() -> int:
         prev_file = SITE_DIR / str(prev_brief.get("audio", "")).split("?")[0]
         if prev_brief.get("audio_hash") == digest and prev_brief.get("audio") and prev_file.is_file():
             briefing["audio"], briefing["audio_hash"] = prev_brief["audio"], digest
+            # Shrink an older WAV to MP3 once an encoder is available (no new AI call).
+            if prev_file.suffix == ".wav" and shutil.which("ffmpeg"):
+                try:
+                    mp3 = SITE_DIR / "briefing.mp3"
+                    subprocess.run(
+                        [shutil.which("ffmpeg"), "-y", "-loglevel", "error", "-i", str(prev_file),
+                         "-ac", "1", "-b:a", "48k", str(mp3)],
+                        check=True, timeout=120,
+                    )
+                    briefing["audio"] = f"briefing.mp3?v={digest}"
+                    remove_old_audio(keep="briefing.mp3")
+                    log("Converted briefing.wav to briefing.mp3")
+                except Exception as e:
+                    log(f"WARNING: could not convert audio ({type(e).__name__}: {e})")
         else:
             try:
                 voice = os.environ.get("GEMINI_TTS_VOICE", "").strip() or "Kore"
@@ -371,6 +392,7 @@ def main() -> int:
                 audio = gemini_tts("Here is your RBI briefing. " + briefing["text"], api_key, voice)
                 ext = "wav" if audio[:4] == b"RIFF" else "mp3"
                 (SITE_DIR / f"briefing.{ext}").write_bytes(audio)
+                remove_old_audio(keep=f"briefing.{ext}")
                 briefing["audio"] = f"briefing.{ext}?v={digest}"
                 briefing["audio_hash"] = digest
                 log(f"Wrote briefing.{ext} ({len(audio) // 1024} KB)")
