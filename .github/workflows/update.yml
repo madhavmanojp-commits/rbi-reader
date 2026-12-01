@@ -24,6 +24,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install audio encoder (optional)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg || echo "ffmpeg not installed; audio will stay WAV"
+
       - name: Fetch circulars and summarise
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
