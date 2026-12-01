@@ -20,6 +20,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -39,6 +40,8 @@ MAX_ITEM_CHARS = 60_000         # cap on stored full text per circular
 MAX_PROMPT_CHARS_PER_ITEM = 6_000
 MAX_SUMMARY_CHARS = 2_500
 TIMEOUT = 30
+# Tried in order until one works; all are on Gemini's free tier.
+FALLBACK_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"]
 
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -207,12 +210,19 @@ def gemini_summary(items: list[dict], api_key: str, model: str) -> str:
         headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
         method="POST",
     )
-    try:
-        with urllib.request.urlopen(req, timeout=90) as resp:
-            data = json.loads(resp.read(2_000_000))
-    except urllib.error.HTTPError as e:
-        # Only the status code is logged, never the request (it holds the key).
-        raise RuntimeError(f"Gemini HTTP error {e.code}") from None
+    data = None
+    for attempt in range(2):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                data = json.loads(resp.read(2_000_000))
+            break
+        except urllib.error.HTTPError as e:
+            # Only the status code is logged, never the request (it holds the key).
+            if e.code in (429, 500, 502, 503, 504) and attempt < 1:
+                log(f"Gemini busy (HTTP {e.code}), retrying in 20s...")
+                time.sleep(20)
+                continue
+            raise RuntimeError(f"Gemini HTTP error {e.code}") from None
     parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
     text = " ".join(p.get("text", "") for p in parts if isinstance(p, dict))
     text = clean_summary(text)
@@ -225,7 +235,8 @@ def extract_summary(items: list[dict]) -> str:
     """Fallback when AI is unavailable: title plus opening lines."""
     pieces = []
     for it in items:
-        lines = [ln for ln in it["text"].split("\n") if len(ln) > 60]
+        lines = [ln for ln in it["text"].split("\n")
+                 if len(ln) > 60 and ln.strip() != it["title"].strip()]
         opener = lines[0][:300] if lines else ""
         pieces.append(f"{it['title']}. {opener}".strip())
     return clean_summary("\n\n".join(pieces))
@@ -256,7 +267,9 @@ def main() -> int:
     prev = load_previous()
     prev_brief = prev.get("briefing") or {}
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    model = os.environ.get("GEMINI_MODEL", "").strip() or "gemini-flash-latest"
+    custom = os.environ.get("GEMINI_MODEL", "").strip()
+    models = [custom] if custom else []
+    models += [m for m in FALLBACK_MODELS if m not in models]
 
     if prev_brief.get("covers") == covers and prev_brief.get("kind") == "ai":
         log("No new circulars since last AI summary; reusing it")
@@ -264,11 +277,15 @@ def main() -> int:
     else:
         briefing = None
         if api_key:
-            try:
-                log(f"Summarising with {model}...")
-                briefing = {"kind": "ai", "text": gemini_summary(covered, api_key, model), "covers": covers}
-            except Exception as e:
-                log(f"WARNING: AI summary failed ({type(e).__name__}: {e}); using opening lines instead")
+            for model in models:
+                try:
+                    log(f"Summarising with {model}...")
+                    briefing = {"kind": "ai", "text": gemini_summary(covered, api_key, model), "covers": covers}
+                    break
+                except Exception as e:
+                    log(f"WARNING: {model} failed ({type(e).__name__}: {e})")
+            if briefing is None:
+                log("WARNING: all AI models failed; using opening lines instead")
         else:
             log("WARNING: GEMINI_API_KEY not set; using opening lines instead")
         if briefing is None:
