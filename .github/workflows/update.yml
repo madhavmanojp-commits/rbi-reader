@@ -18,9 +18,9 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
-      contents: write   # only to commit site/data.json
+      contents: write   # only to commit site/data.json and the audio file
     steps:
       - uses: actions/checkout@v4
 
@@ -28,17 +28,18 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GEMINI_TTS_VOICE: ${{ vars.GEMINI_TTS_VOICE }}
         run: python3 scripts/update_rbi.py
 
       - name: Save updated data
         run: |
-          if git diff --quiet -- site/data.json; then
+          if [ -z "$(git status --porcelain -- site)" ]; then
             echo "No changes"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site/data.json
+          git add -A site
           git commit -m "Update RBI data"
           git push
 
