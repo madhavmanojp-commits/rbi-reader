@@ -1,0 +1,63 @@
+name: Update RBI data
+
+on:
+  schedule:
+    # 07:00, 13:00 and 19:00 IST (cron is in UTC)
+    - cron: "30 1,7,13 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+# Nothing gets write access unless a job asks for it below.
+permissions: {}
+
+concurrency:
+  group: rbi-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # only to commit site/data.json
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch circulars and summarise
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        run: python3 scripts/update_rbi.py
+
+      - name: Save updated data
+        run: |
+          if git diff --quiet -- site/data.json; then
+            echo "No changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data.json
+          git commit -m "Update RBI data"
+          git push
+
+      - name: Package site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: update
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
