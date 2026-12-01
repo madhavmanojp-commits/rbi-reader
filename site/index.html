@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="RBI Updates">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#0b2a4a">
+  <title>RBI Updates</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" href="icon-180.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>RBI Updates</h1>
+      <p id="updated" class="muted">Loading…</p>
+    </header>
+
+    <button id="playBriefing" class="big" type="button" disabled>▶︎ What's new from RBI?</button>
+    <p id="aiNote" class="note" hidden></p>
+
+    <section class="controls" aria-label="Playback controls">
+      <button id="pauseBtn" type="button" disabled>Pause</button>
+      <button id="stopBtn" type="button" disabled>Stop</button>
+    </section>
+
+    <label class="speed">
+      <span>Speed <strong id="speedVal">1.0×</strong></span>
+      <input id="speed" type="range" min="0.6" max="1.4" step="0.1" value="1">
+    </label>
+
+    <p id="nowPlaying" class="muted" aria-live="polite"></p>
+
+    <h2>Latest circulars</h2>
+    <p class="muted small">Tap one to hear the full circular.</p>
+    <ul id="list"></ul>
+
+    <footer class="muted small">
+      Unofficial reader. Text comes from the Reserve Bank of India's public notifications feed.
+      Always check the official circular on rbi.org.in before acting on it.
+    </footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
