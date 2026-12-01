@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -13,11 +13,20 @@
   <title>RBI Updates</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
-  <link rel="icon" href="icon-180.png">
+  <link rel="icon" href="icon-192.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main>
+    <section id="installBox" class="install" hidden>
+      <div>
+        <strong>Install RBI Updates</strong>
+        <p id="installText" class="small"></p>
+      </div>
+      <button id="installBtn" type="button" hidden>Install</button>
+      <button id="installClose" class="link" type="button" aria-label="Hide install tip">✕</button>
+    </section>
+
     <header>
       <h1>RBI Updates</h1>
       <p id="updated" class="muted">Loading…</p>
@@ -36,6 +45,16 @@
       <input id="speed" type="range" min="0.6" max="1.4" step="0.1" value="1">
     </label>
 
+    <details class="voicebox">
+      <summary>Voice for full circulars</summary>
+      <label class="small" for="voiceSel">Choose a voice</label>
+      <div class="row">
+        <select id="voiceSel"></select>
+        <button id="voiceTest" type="button">Test</button>
+      </div>
+      <p class="muted small">For a more natural voice on iPhone: Settings → Accessibility → Spoken Content → Voices → English, and download one marked “Enhanced” or “Premium”. Then reopen this app and pick it here.</p>
+    </details>
+
     <p id="nowPlaying" class="muted" aria-live="polite"></p>
 
     <h2>Latest circulars</h2>
@@ -47,6 +66,7 @@
       Always check the official circular on rbi.org.in before acting on it.
     </footer>
   </main>
+  <audio id="player" preload="none"></audio>
   <script src="app.js"></script>
 </body>
 </html>

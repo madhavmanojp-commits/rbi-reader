@@ -46,3 +46,23 @@ button:disabled { opacity: 0.45; }
 #list .row button { padding: 10px 14px; font-size: 16px; }
 #list .row a { align-self: center; font-size: 16px; color: inherit; }
 footer { margin-top: 28px; }
+.install {
+  display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 12px 14px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+}
+.install > div { flex: 1; }
+.install p { margin: 2px 0 0; }
+.install button { padding: 10px 14px; font-size: 16px; }
+.install #installBtn { background: var(--navy); color: #fff; border: none; font-weight: 600; }
+button.link { background: none; border: none; padding: 6px; color: var(--muted); }
+.voicebox {
+  margin-top: 18px; background: var(--card); border: 1px solid var(--line);
+  border-radius: 14px; padding: 12px 14px;
+}
+.voicebox summary { font-weight: 600; cursor: pointer; }
+.voicebox .row { display: flex; gap: 10px; margin-top: 6px; }
+.voicebox select {
+  flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px;
+  border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text);
+}
+.voicebox .row button { padding: 10px 14px; font-size: 16px; }

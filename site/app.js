@@ -1,13 +1,16 @@
 'use strict';
 
-// RBI Updates: reads a daily AI summary and full RBI circulars aloud.
+// RBI Updates: plays a daily AI summary (AI audio when available) and reads
+// full RBI circulars aloud with the phone's voice.
 // Security: no third-party code, no HTML injection (textContent only),
-// links limited to https://*.rbi.org.in, no personal data stored.
+// links limited to https://*.rbi.org.in, audio only from this site,
+// only preferences (speed, voice) stored on the phone.
 
 (function () {
   const $ = (id) => document.getElementById(id);
   const synth = window.speechSynthesis;
-  const state = { data: null, rate: 1, voice: null, paused: false };
+  const player = $('player');
+  const state = { data: null, rate: 1, voice: null, voiceURI: '', paused: false, mode: null, deferredPrompt: null };
 
   // ---------- small helpers ----------
   function str(v, max) {
@@ -23,6 +26,10 @@
     return '';
   }
 
+  function safeAudio(path) {
+    return /^briefing\.(mp3|m4a|wav)(\?v=[A-Za-z0-9_-]{1,40})?$/.test(path || '') ? path : '';
+  }
+
   function niceDate(iso) {
     if (!iso) return '';
     const d = new Date(iso.length === 10 ? iso + 'T00:00:00' : iso);
@@ -30,28 +37,56 @@
     return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
   }
 
-  function loadPrefs() {
-    try {
-      const r = parseFloat(localStorage.getItem('rate'));
-      if (r >= 0.6 && r <= 1.4) state.rate = r;
-    } catch (e) { /* storage may be unavailable */ }
+  function getPref(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function setPref(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
+
+  // ---------- voices ----------
+  // iPhone ships joke and very robotic voices; keep them out of the list.
+  const NOVELTY = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Junior|Kathy|Fred|Ralph)\b/i;
+  const ELOQUENCE = /^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley)\b/i;
+
+  function voiceScore(v) {
+    let s = 0;
+    const lang = (v.lang || '').toLowerCase().replace('_', '-');
+    if (lang === 'en-in') s += 30; else if (lang === 'en-gb') s += 20; else if (lang.startsWith('en')) s += 10;
+    if (/premium/i.test(v.name)) s += 50;
+    else if (/enhanced/i.test(v.name)) s += 40;
+    else if (/neural|natural|google|online/i.test(v.name)) s += 35;
+    if (ELOQUENCE.test(v.name)) s -= 25;
+    return s;
   }
 
-  function savePrefs() {
-    try { localStorage.setItem('rate', String(state.rate)); } catch (e) { /* ignore */ }
+  function englishVoices() {
+    if (!synth) return [];
+    return synth.getVoices()
+      .filter((v) => (v.lang || '').toLowerCase().startsWith('en') && !NOVELTY.test(v.name))
+      .sort((a, b) => voiceScore(b) - voiceScore(a));
+  }
+
+  function refreshVoices() {
+    const vs = englishVoices();
+    const sel = $('voiceSel');
+    sel.textContent = '';
+    if (!vs.length) {
+      const o = document.createElement('option');
+      o.textContent = 'Default voice';
+      o.value = '';
+      sel.appendChild(o);
+      state.voice = null;
+      return;
+    }
+    vs.forEach((v) => {
+      const o = document.createElement('option');
+      o.value = v.voiceURI;
+      o.textContent = v.name + ' (' + v.lang + ')';
+      sel.appendChild(o);
+    });
+    const saved = vs.find((v) => v.voiceURI === state.voiceURI);
+    state.voice = saved || vs[0];
+    sel.value = state.voice.voiceURI;
   }
 
   // ---------- speech ----------
-  function pickVoice() {
-    if (!synth) return;
-    const vs = synth.getVoices();
-    state.voice =
-      vs.find((v) => v.lang === 'en-IN') ||
-      vs.find((v) => v.lang === 'en-GB') ||
-      vs.find((v) => v.lang && v.lang.toLowerCase().startsWith('en')) ||
-      null;
-  }
-
   // Split long text into short pieces; iPhone speech is more reliable that way.
   function chunk(text) {
     const sentences = text.replace(/\s+/g, ' ').match(/[^.!?;]+[.!?;]*\s*/g) || [text];
@@ -73,39 +108,55 @@
     return out.filter((p) => p.trim().length);
   }
 
-  function setPlaying(on, label) {
+  function setPlaying(on, label, mode) {
+    state.mode = on ? mode : null;
     $('pauseBtn').disabled = !on;
     $('stopBtn').disabled = !on;
     $('pauseBtn').textContent = 'Pause';
     state.paused = false;
-    $('nowPlaying').textContent = on ? 'Now reading: ' + label : label || '';
+    $('nowPlaying').textContent = on ? 'Now playing: ' + label : label || '';
+  }
+
+  function stopAll() {
+    if (synth) synth.cancel();
+    if (!player.paused) player.pause();
+    player.removeAttribute('src');
   }
 
   function speak(text, label) {
     if (!synth) { $('nowPlaying').textContent = 'Sorry, this phone cannot read aloud.'; return; }
-    synth.cancel();
+    stopAll();
     const parts = chunk(text);
     if (!parts.length) return;
     parts.forEach((p, i) => {
       const u = new SpeechSynthesisUtterance(p);
-      u.lang = state.voice ? state.voice.lang : 'en-IN';
-      if (state.voice) u.voice = state.voice;
+      if (state.voice) { u.voice = state.voice; u.lang = state.voice.lang; } else { u.lang = 'en-IN'; }
       u.rate = state.rate;
       if (i === parts.length - 1) u.onend = () => setPlaying(false, 'Finished.');
       synth.speak(u);
     });
-    setPlaying(true, label);
+    setPlaying(true, label, 'speech');
+  }
+
+  function playAudio(src, label, fallbackText) {
+    stopAll();
+    player.src = src;
+    player.playbackRate = state.rate;
+    player.onended = () => setPlaying(false, 'Finished.');
+    player.onerror = () => speak(fallbackText, label);
+    const p = player.play();
+    if (p && p.catch) p.catch(() => speak(fallbackText, label));
+    setPlaying(true, label, 'audio');
   }
 
   function togglePause() {
-    if (!synth) return;
-    if (state.paused) { synth.resume(); state.paused = false; $('pauseBtn').textContent = 'Pause'; }
-    else { synth.pause(); state.paused = true; $('pauseBtn').textContent = 'Resume'; }
-  }
-
-  function stop() {
-    if (synth) synth.cancel();
-    setPlaying(false, 'Stopped.');
+    if (state.mode === 'audio') {
+      if (state.paused) { player.play(); } else { player.pause(); }
+    } else if (synth) {
+      if (state.paused) synth.resume(); else synth.pause();
+    }
+    state.paused = !state.paused;
+    $('pauseBtn').textContent = state.paused ? 'Resume' : 'Pause';
   }
 
   // ---------- data ----------
@@ -121,7 +172,11 @@
     const b = d.briefing && typeof d.briefing === 'object' ? d.briefing : {};
     return {
       updated: str(d.updated, 40),
-      briefing: { kind: b.kind === 'ai' ? 'ai' : 'extract', text: str(b.text, 4000) },
+      briefing: {
+        kind: b.kind === 'ai' ? 'ai' : 'extract',
+        text: str(b.text, 4000),
+        audio: safeAudio(str(b.audio, 80)),
+      },
       items,
     };
   }
@@ -187,27 +242,79 @@
     }
   }
 
+  // ---------- install tip ----------
+  function setupInstall() {
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    if (standalone || getPref('installHidden') === '1') return;
+    const ua = navigator.userAgent;
+    const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const box = $('installBox');
+    const text = $('installText');
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      state.deferredPrompt = e;
+      text.textContent = 'Add it to your home screen so it opens like an app.';
+      $('installBtn').hidden = false;
+      box.hidden = false;
+    });
+
+    if (isIOS) {
+      text.textContent = /CriOS/.test(ua)
+        ? 'Tap the Share icon in the address bar, then “Add to Home Screen”.'
+        : 'Tap the Share button at the bottom, then “Add to Home Screen”.';
+      box.hidden = false;
+    } else if (/Android/.test(ua)) {
+      text.textContent = 'Tap ⋮ at the top right, then “Install app” or “Add to Home screen”.';
+      box.hidden = false;
+    }
+
+    $('installBtn').addEventListener('click', async () => {
+      if (!state.deferredPrompt) return;
+      state.deferredPrompt.prompt();
+      try { await state.deferredPrompt.userChoice; } catch (e) { /* ignore */ }
+      state.deferredPrompt = null;
+      box.hidden = true;
+    });
+    $('installClose').addEventListener('click', () => { box.hidden = true; setPref('installHidden', '1'); });
+    window.addEventListener('appinstalled', () => { box.hidden = true; });
+  }
+
   // ---------- wire up ----------
-  loadPrefs();
+  const r = parseFloat(getPref('rate'));
+  if (r >= 0.6 && r <= 1.4) state.rate = r;
+  state.voiceURI = getPref('voice') || '';
   $('speed').value = String(state.rate);
   $('speedVal').textContent = state.rate.toFixed(1) + '×';
   $('speed').addEventListener('input', (e) => {
     state.rate = Math.min(1.4, Math.max(0.6, parseFloat(e.target.value) || 1));
     $('speedVal').textContent = state.rate.toFixed(1) + '×';
-    savePrefs();
+    player.playbackRate = state.rate;
+    setPref('rate', String(state.rate));
+  });
+  $('voiceSel').addEventListener('change', (e) => {
+    const v = englishVoices().find((x) => x.voiceURI === e.target.value);
+    if (v) { state.voice = v; state.voiceURI = v.voiceURI; setPref('voice', v.voiceURI); }
+  });
+  $('voiceTest').addEventListener('click', () => {
+    speak('This is how full circulars will sound with this voice.', 'Voice test');
   });
   $('playBriefing').addEventListener('click', () => {
     const d = state.data;
     if (!d) return;
     const when = d.updated ? 'updated ' + niceDate(d.updated) : '';
-    speak('Here is your RBI briefing, ' + when + '. ' + d.briefing.text, "Today's RBI briefing");
+    const text = 'Here is your RBI briefing, ' + when + '. ' + d.briefing.text;
+    if (d.briefing.audio) playAudio(d.briefing.audio, "Today's RBI briefing", text);
+    else speak(text, "Today's RBI briefing");
   });
   $('pauseBtn').addEventListener('click', togglePause);
-  $('stopBtn').addEventListener('click', stop);
+  $('stopBtn').addEventListener('click', () => { stopAll(); setPlaying(false, 'Stopped.'); });
 
   if (synth) {
-    pickVoice();
-    synth.addEventListener && synth.addEventListener('voiceschanged', pickVoice);
+    refreshVoices();
+    if (synth.addEventListener) synth.addEventListener('voiceschanged', refreshVoices);
+    else synth.onvoiceschanged = refreshVoices;
   }
+  setupInstall();
   load();
 })();
