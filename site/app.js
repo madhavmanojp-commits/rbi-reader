@@ -159,6 +159,91 @@
     $('pauseBtn').textContent = state.paused ? 'Resume' : 'Pause';
   }
 
+
+  // ---------- topics (keyword matching on title + opening text) ----------
+  const TOPICS = [
+    { key: 'kyc', name: 'KYC & AML', color: '#ff3d4e', re: /know your customer|\bkyc\b|money mule|anti-money|\baml\b|terrorist financing/ },
+    { key: 'forex', name: 'Forex', color: '#2f6bff', re: /foreign exchange|\bfema\b|a\.p\. \(dir|authorised persons?|authorised dealer|money changing|overseas|external commercial|export|import/ },
+    { key: 'markets', name: 'Money markets', color: '#8fb0ff', re: /money market|call, notice|\brepo\b|government securit|g-sec|treasury bill|bond|derivative|liquidity/ },
+    { key: 'payments', name: 'Payments', color: '#ffe58a', re: /payment system|payments? bank|\bupi\b|prepaid|card|wallet|\bneft\b|\brtgs\b|digital payment/ },
+    { key: 'coop', name: 'Co-op & rural banks', color: '#ffd23f', re: /co-operative|cooperative|\bucbs?\b|rural bank|local area bank/ },
+    { key: 'lending', name: 'Loans & credit', color: '#ff8a94', re: /\bloans?\b|credit|lending|\bnpa\b|priority sector|advances|interest rate/ },
+  ];
+  const OTHER = { key: 'other', name: 'Other', color: 'rgba(245,247,251,0.45)' };
+  state.filter = 'all';
+
+  function topicOf(it) {
+    const hay = (it.title + ' ' + it.text.slice(0, 400)).toLowerCase();
+    return TOPICS.find((t) => t.re.test(hay)) || OTHER;
+  }
+
+  function renderTopics(items) {
+    const card = $('topicCard');
+    if (!items.length) { card.hidden = true; return; }
+    const counts = new Map();
+    items.forEach((it) => counts.set(it.topic.key, (counts.get(it.topic.key) || 0) + 1));
+    const used = TOPICS.concat([OTHER]).filter((t) => counts.get(t.key))
+      .sort((a, b) => counts.get(b.key) - counts.get(a.key));
+
+    const bar = $('topicBar');
+    bar.textContent = '';
+    used.forEach((t) => {
+      const seg = document.createElement('span');
+      seg.style.flexGrow = String(counts.get(t.key));
+      seg.style.background = t.color;
+      seg.dataset.key = t.key;
+      bar.appendChild(seg);
+    });
+
+    const chips = $('topicChips');
+    chips.textContent = '';
+    const mk = (key, name, n, color) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tchip';
+      b.setAttribute('aria-pressed', String(state.filter === key));
+      if (color) { const dot = document.createElement('i'); dot.style.background = color; b.appendChild(dot); }
+      b.appendChild(document.createTextNode(name + ' '));
+      const c = document.createElement('b'); c.textContent = String(n); b.appendChild(c);
+      b.addEventListener('click', () => { state.filter = (state.filter === key && key !== 'all') ? 'all' : key; applyFilter(); });
+      chips.appendChild(b);
+    };
+    mk('all', 'All', items.length, null);
+    used.forEach((t) => mk(t.key, t.name, counts.get(t.key), t.color));
+    $('topicTotal').textContent = used.length + (used.length === 1 ? ' topic' : ' topics');
+    card.hidden = false;
+  }
+
+  function applyFilter() {
+    const f = state.filter;
+    document.querySelectorAll('#list li[data-topic]').forEach((li) => { li.hidden = f !== 'all' && li.dataset.topic !== f; });
+    document.querySelectorAll('#topicChips .tchip').forEach((b, i) => {
+      const keys = ['all'].concat([...document.querySelectorAll('#topicBar span')].map((s) => s.dataset.key));
+      b.setAttribute('aria-pressed', String(keys[i] === f));
+    });
+    const bar = $('topicBar');
+    bar.classList.toggle('filtered', f !== 'all');
+    bar.querySelectorAll('span').forEach((s) => s.classList.toggle('on', s.dataset.key === f));
+    const shown = document.querySelectorAll('#list li[data-topic]:not([hidden])').length;
+    $('listHint').textContent = f === 'all' ? 'Tap to hear it in full' : shown + ' shown · tap chip to clear';
+  }
+
+  // ---------- "new since you last opened" ----------
+  function markNew(items) {
+    let seen = null;
+    try { seen = JSON.parse(getPref('seenIds') || 'null'); } catch (e) { seen = null; }
+    const first = !Array.isArray(seen);
+    const seenSet = new Set(first ? [] : seen.filter((x) => typeof x === 'string'));
+    items.forEach((it) => { it.isNew = !first && it.id && !seenSet.has(it.id); });
+    const n = items.filter((it) => it.isNew).length;
+    const badge = $('newBadge');
+    badge.hidden = n === 0;
+    badge.textContent = n + ' new';
+    // Remember everything shown now, so next time only fresh circulars light up.
+    const merged = items.map((it) => it.id).filter(Boolean).concat([...seenSet]);
+    setPref('seenIds', JSON.stringify([...new Set(merged)].slice(0, 200)));
+  }
+
   // ---------- data ----------
   function validate(d) {
     if (!d || typeof d !== 'object' || !Array.isArray(d.items)) throw new Error('bad data');
@@ -184,6 +269,8 @@
   function render() {
     const d = state.data;
     $('updated').textContent = d.updated ? 'Updated ' + niceDate(d.updated) : '';
+    const count = $('count');
+    if (count) count.textContent = String(d.items.length);
     const hasBrief = d.briefing.text.length > 0;
     $('playBriefing').disabled = !hasBrief;
     const note = $('aiNote');
@@ -191,6 +278,10 @@
     note.textContent = d.briefing.kind === 'ai'
       ? 'This summary is written by AI. Listen to the full circular before acting on anything.'
       : 'AI summary unavailable today, so this reads the opening lines of each circular.';
+
+    d.items.forEach((it) => { it.topic = topicOf(it); });
+    markNew(d.items);
+    renderTopics(d.items);
 
     const list = $('list');
     list.textContent = '';
@@ -202,12 +293,15 @@
     }
     d.items.forEach((it) => {
       const li = document.createElement('li');
+      li.dataset.topic = it.topic.key;
+      if (it.isNew) li.classList.add('is-new');
       const t = document.createElement('div');
       t.className = 'title';
-      t.textContent = it.title;
+      if (it.isNew) { const tag = document.createElement('span'); tag.className = 'tag-new'; tag.textContent = 'NEW'; t.appendChild(tag); }
+      t.appendChild(document.createTextNode(it.title));
       const m = document.createElement('div');
       m.className = 'meta';
-      m.textContent = niceDate(it.date);
+      m.textContent = [niceDate(it.date), it.topic.name].filter(Boolean).join(' · ');
       const row = document.createElement('div');
       row.className = 'row';
       const btn = document.createElement('button');
@@ -229,6 +323,7 @@
       li.append(t, m, row);
       list.appendChild(li);
     });
+    applyFilter();
   }
 
   async function load() {
