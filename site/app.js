@@ -244,6 +244,60 @@
     setPref('seenIds', JSON.stringify([...new Set(merged)].slice(0, 200)));
   }
 
+
+  // ---------- freshness status ----------
+  function dayDiff(a, b) {
+    const da = new Date(a.getFullYear(), a.getMonth(), a.getDate());
+    const db = new Date(b.getFullYear(), b.getMonth(), b.getDate());
+    return Math.round((db - da) / 86400000);
+  }
+
+  function relDay(d, now) {
+    const n = dayDiff(d, now);
+    if (n <= 0) return 'today';
+    if (n === 1) return 'yesterday';
+    return n + ' days ago';
+  }
+
+  function renderStatus(d) {
+    const now = new Date();
+    const dates = d.items.map((it) => it.date).filter(Boolean).sort();
+    const latest = dates.length ? new Date(dates[dates.length - 1] + 'T00:00:00') : null;
+    const checked = d.updated ? new Date(d.updated) : null;
+    const box = $('updated');
+    box.textContent = '';
+
+    const line = (cls, label, value) => {
+      const p = document.createElement('span');
+      p.className = 'stat ' + cls;
+      const i = document.createElement('i');
+      const b = document.createElement('b');
+      b.textContent = label + ' ';
+      p.append(i, b, document.createTextNode(value));
+      box.appendChild(p);
+    };
+
+    if (latest && !isNaN(latest)) {
+      const short = latest.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+      line('stat-latest', 'Last RBI circular', short + ' · ' + relDay(latest, now));
+    }
+    if (checked && !isNaN(checked)) {
+      const hrs = (now - checked) / 3600000;
+      const time = checked.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+      const day = relDay(checked, now);
+      const when = day === 'today' || day === 'yesterday'
+        ? day + ', ' + time
+        : checked.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + ', ' + time;
+      line(hrs > 26 ? 'stat-stale' : 'stat-checked', 'App checked', when);
+    }
+    if (latest && checked && dayDiff(latest, checked) >= 1) {
+      const note = document.createElement('span');
+      note.className = 'stat-note';
+      note.textContent = 'No new RBI circulars since then. The app is up to date.';
+      box.appendChild(note);
+    }
+  }
+
   // ---------- data ----------
   function validate(d) {
     if (!d || typeof d !== 'object' || !Array.isArray(d.items)) throw new Error('bad data');
@@ -268,7 +322,7 @@
 
   function render() {
     const d = state.data;
-    $('updated').textContent = d.updated ? 'Updated ' + niceDate(d.updated) : '';
+    renderStatus(d);
     const count = $('count');
     if (count) count.textContent = String(d.items.length);
     const hasBrief = d.briefing.text.length > 0;
