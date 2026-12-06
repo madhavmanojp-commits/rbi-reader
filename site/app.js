@@ -298,6 +298,153 @@
     }
   }
 
+  // ---------- AI breakdown (gist, applies to, deadlines, actions) ----------
+  function cleanAi(a) {
+    if (!a || typeof a !== 'object') return null;
+    const arr = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
+    const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : '');
+    const out = {
+      gist: str(a.gist, 400),
+      applies: arr(a.applies_to, 6).map((x) => str(x, 70)).filter(Boolean),
+      deadlines: arr(a.deadlines, 6).filter((x) => x && typeof x === 'object')
+        .map((x) => ({ date: date(str(x.date, 10)), what: str(x.what, 200), quote: str(x.quote, 320) }))
+        .filter((x) => x.what && x.quote),
+      actions: arr(a.actions, 6).filter((x) => x && typeof x === 'object')
+        .map((x) => ({ text: str(x.text, 220), quote: str(x.quote, 320) }))
+        .filter((x) => x.text && x.quote),
+    };
+    return out.gist ? out : null;
+  }
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    return e;
+  }
+
+  function isImmediate(dl) {
+    return !dl.date && /immediate/i.test(dl.what + ' ' + dl.quote);
+  }
+
+  function dlLabel(dl, it) {
+    if (dl.date) return new Date(dl.date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    if (isImmediate(dl)) return 'Immediately' + (it.date ? ' (' + new Date(it.date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + ')' : '');
+    return 'Date in circular';
+  }
+
+  function quoteBox(q) {
+    const b = el('blockquote', 'src-quote');
+    b.appendChild(el('span', 'src-label', 'From the circular'));
+    b.appendChild(document.createTextNode('“' + q + '”'));
+    return b;
+  }
+
+  function buildBreakdown(it) {
+    const a = it.ai;
+    const wrap = el('div', 'ai-wrap');
+    const gist = el('p', 'gist');
+    gist.appendChild(el('span', 'ai-tag', 'AI'));
+    gist.appendChild(document.createTextNode(a.gist));
+    wrap.appendChild(gist);
+    if (a.applies.length) {
+      const row = el('div', 'applies');
+      row.appendChild(el('span', 'applies-label', 'Applies to'));
+      a.applies.forEach((x) => row.appendChild(el('span', 'apply-chip', x)));
+      wrap.appendChild(row);
+    }
+    if (a.deadlines.length || a.actions.length) {
+      const det = el('details', 'breakdown');
+      const n = a.deadlines.length + a.actions.length;
+      det.appendChild(el('summary', null, 'Dates & action points (' + n + ')'));
+      if (a.deadlines.length) {
+        det.appendChild(el('h4', null, 'Key dates'));
+        a.deadlines.forEach((dl) => {
+          const box = el('div', 'bd-item');
+          const head = el('div', 'bd-head');
+          head.appendChild(el('span', 'date-pill', dlLabel(dl, it)));
+          head.appendChild(el('span', null, dl.what));
+          box.append(head, quoteBox(dl.quote));
+          det.appendChild(box);
+        });
+      }
+      if (a.actions.length) {
+        det.appendChild(el('h4', null, 'What to do'));
+        a.actions.forEach((ac) => {
+          const box = el('div', 'bd-item');
+          box.append(el('div', 'bd-head action', ac.text), quoteBox(ac.quote));
+          det.appendChild(box);
+        });
+      }
+      det.appendChild(el('p', 'small dim', 'AI picked these out. Each one shows the exact line it came from, so check it there.'));
+      wrap.appendChild(det);
+    }
+    return wrap;
+  }
+
+  function breakdownSpeech(it) {
+    const a = it.ai;
+    let t = it.title + '. In short: ' + a.gist + ' ';
+    if (a.applies.length) t += 'This applies to ' + a.applies.join(', ') + '. ';
+    a.deadlines.forEach((dl) => {
+      t += (dl.date ? 'On ' + niceDate(dl.date) + ': ' : isImmediate(dl) ? 'With immediate effect: ' : 'Key date: ') + dl.what + '. ';
+    });
+    if (a.actions.length) t += 'What to do: ' + a.actions.map((x) => x.text).join('. ') + '. ';
+    return t;
+  }
+
+  function renderDeadlines(items) {
+    const card = $('deadlineCard');
+    const list = $('deadlineList');
+    list.textContent = '';
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const rows = [];
+    const seen = new Set();
+    items.forEach((it, idx) => {
+      if (!it.ai) return;
+      it.ai.deadlines.forEach((dl) => {
+        let when = null;
+        if (dl.date) {
+          when = new Date(dl.date + 'T00:00:00');
+          if (isNaN(when) || (today - when) / 86400000 > 7) return; // skip dates more than a week past
+        } else if (isImmediate(dl) && it.date) {
+          when = new Date(it.date + 'T00:00:00');
+          if ((today - when) / 86400000 > 14) return;
+        } else return;
+        const key = it.title + '|' + dl.what;
+        if (seen.has(key)) return;
+        seen.add(key);
+        rows.push({ when, dl, it, idx });
+      });
+    });
+    rows.sort((a, b) => a.when - b.when);
+    if (!rows.length) { card.hidden = true; return; }
+    rows.slice(0, 8).forEach((r) => {
+      const li = el('li');
+      const btn = el('button', 'dl-row');
+      btn.type = 'button';
+      const days = Math.round((r.when - today) / 86400000);
+      const pill = el('span', 'date-pill ' + (days < 0 ? 'past' : days <= 30 ? 'soon' : ''), dlLabel(r.dl, r.it));
+      const body = el('span', 'dl-body');
+      body.append(el('span', 'dl-what', r.dl.what), el('span', 'dl-from', r.it.title));
+      btn.append(pill, body);
+      btn.addEventListener('click', () => {
+        state.filter = 'all';
+        applyFilter();
+        const target = document.querySelector('#list li[data-idx="' + r.idx + '"]');
+        if (target) {
+          const det = target.querySelector('details.breakdown');
+          if (det) det.open = true;
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+      li.appendChild(btn);
+      list.appendChild(li);
+    });
+    $('deadlineTotal').textContent = rows.length + (rows.length === 1 ? ' date' : ' dates');
+    card.hidden = false;
+  }
+
   // ---------- data ----------
   function validate(d) {
     if (!d || typeof d !== 'object' || !Array.isArray(d.items)) throw new Error('bad data');
@@ -307,6 +454,7 @@
       date: str(it.date, 10),
       link: safeLink(str(it.link, 500)),
       text: str(it.text, 60000),
+      ai: cleanAi(it.ai),
     })).filter((it) => it.title);
     const b = d.briefing && typeof d.briefing === 'object' ? d.briefing : {};
     return {
@@ -336,6 +484,7 @@
     d.items.forEach((it) => { it.topic = topicOf(it); });
     markNew(d.items);
     renderTopics(d.items);
+    renderDeadlines(d.items);
 
     const list = $('list');
     list.textContent = '';
@@ -345,9 +494,10 @@
       list.appendChild(li);
       return;
     }
-    d.items.forEach((it) => {
+    d.items.forEach((it, idx) => {
       const li = document.createElement('li');
       li.dataset.topic = it.topic.key;
+      li.dataset.idx = String(idx);
       if (it.isNew) li.classList.add('is-new');
       const t = document.createElement('div');
       t.className = 'title';
@@ -365,6 +515,14 @@
         const intro = it.title + '. ' + (it.date ? 'Dated ' + niceDate(it.date) + '. ' : '');
         speak(intro + (it.text || 'The full text is not available. Please open it on the RBI website.'), it.title);
       });
+      if (it.ai) {
+        const sb = document.createElement('button');
+        sb.type = 'button';
+        sb.className = 'ghost';
+        sb.textContent = '▶︎ Hear key points';
+        sb.addEventListener('click', () => speak(breakdownSpeech(it), it.title + ' (key points)'));
+        row.appendChild(sb);
+      }
       row.appendChild(btn);
       if (it.link) {
         const a = document.createElement('a');
@@ -374,7 +532,9 @@
         a.textContent = 'Open on RBI site';
         row.appendChild(a);
       }
-      li.append(t, m, row);
+      li.append(t, m);
+      if (it.ai) li.appendChild(buildBreakdown(it));
+      li.appendChild(row);
       list.appendChild(li);
     });
     applyFilter();
