@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-08T13:32:30+00:00",
+ "updated": "2026-12-09T00:50:51+00:00",
  "source": "https://www.rbi.org.in/notifications_rss.xml",
  "briefing": {
   "kind": "ai",
@@ -10,7 +10,9 @@
    "63fb6c103f25dafe",
    "a4d40e4d8ee881f9",
    "9b7117ac8916a279"
-  ]
+  ],
+  "audio": "briefing.mp3?v=c6eb6f37525b",
+  "audio_hash": "c6eb6f37525b"
  },
  "items": [
   {
