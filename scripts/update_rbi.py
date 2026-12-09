@@ -57,6 +57,7 @@ SITE_DIR = Path(__file__).resolve().parent.parent / "site"
 INSIGHT_PROMPT_CHARS = 24_000   # circular text sent for the per-circular breakdown
 MAX_INSIGHTS_PER_RUN = 10       # new breakdowns per run (free-tier friendly)
 INSIGHT_VERSION = 1             # bump to redo every breakdown
+INSIGHT_TIME_BUDGET = 240       # seconds per run for breakdowns; the rest waits for the next run
 
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -434,7 +435,7 @@ def gemini_insight(item: dict, api_key: str, model: str) -> dict:
             "responseMimeType": "application/json", "responseSchema": INSIGHT_SCHEMA,
         },
     }
-    data = gemini_post(model, body, api_key, timeout=90, retries=1)
+    data = gemini_post(model, body, api_key, timeout=60, retries=0)
     parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
     raw_text = "".join(p.get("text", "") for p in parts if isinstance(p, dict))
     raw = json.loads(raw_text[:200_000])
@@ -453,6 +454,7 @@ def add_insights(items: list[dict], prev: dict, api_key: str, models: list[str])
         if isinstance(it, dict) and isinstance(it.get("ai"), dict):
             old[it.get("id")] = it["ai"]
     made = 0
+    start = time.monotonic()
     for it in items:
         src = hashlib.sha256(it["text"].encode("utf-8")).hexdigest()[:12]
         cached = old.get(it["id"])
@@ -461,7 +463,11 @@ def add_insights(items: list[dict], prev: dict, api_key: str, models: list[str])
             continue
         if not api_key or made >= MAX_INSIGHTS_PER_RUN or len(it["text"]) < 80:
             continue
-        for model in models:
+        if time.monotonic() - start > INSIGHT_TIME_BUDGET:
+            log("Breakdown time budget used up; the rest will be done next run")
+            break
+        done = False
+        for model in models[:2]:
             try:
                 if made:
                     time.sleep(5)  # stay well under the free-tier per-minute limit
@@ -470,9 +476,13 @@ def add_insights(items: list[dict], prev: dict, api_key: str, models: list[str])
                 ins.update({"src": src, "v": INSIGHT_VERSION})
                 it["ai"] = ins
                 made += 1
+                done = True
                 break
             except Exception as e:
                 log(f"WARNING: breakdown with {model} failed ({type(e).__name__}: {e})")
+        if not done:
+            log("Stopping breakdowns for this run (AI unavailable); will retry next run")
+            break
     log(f"Breakdowns: {made} new, {sum(1 for i in items if 'ai' in i)} total")
 
 
