@@ -1,20 +1,28 @@
 'use strict';
 
-// RBI Updates: plays a daily AI summary (AI audio when available) and reads
-// full RBI circulars aloud with the phone's voice.
+// RBI Updates: plays a daily AI summary (AI audio when available), shows an
+// AI breakdown per circular, and reads full circulars aloud with the phone's voice.
 // Security: no third-party code, no HTML injection (textContent only),
 // links limited to https://*.rbi.org.in, audio only from this site,
-// only preferences (speed, voice) stored on the phone.
+// only preferences (speed, voice, seen circulars) stored on the phone.
 
 (function () {
   const $ = (id) => document.getElementById(id);
   const synth = window.speechSynthesis;
   const player = $('player');
-  const state = { data: null, rate: 1, voice: null, voiceURI: '', paused: false, mode: null, deferredPrompt: null };
+  const state = {
+    data: null, rate: 1, voice: null, voiceURI: '', paused: false, mode: null,
+    deferredPrompt: null, filter: 'all', open: -1, view: 'list',
+  };
 
   // ---------- small helpers ----------
-  function str(v, max) {
-    return typeof v === 'string' ? v.slice(0, max) : '';
+  function str(v, max) { return typeof v === 'string' ? v.slice(0, max) : ''; }
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    return e;
   }
 
   function safeLink(link) {
@@ -30,6 +38,8 @@
     return /^briefing\.(mp3|m4a|wav)(\?v=[A-Za-z0-9_-]{1,40})?$/.test(path || '') ? path : '';
   }
 
+  function day(iso) { return new Date(iso + 'T00:00:00'); }
+
   function niceDate(iso) {
     if (!iso) return '';
     const d = new Date(iso.length === 10 ? iso + 'T00:00:00' : iso);
@@ -37,8 +47,25 @@
     return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
   }
 
+  function shortDate(iso) {
+    const d = day(iso);
+    return isNaN(d) ? '' : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  }
+
   function getPref(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function setPref(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
+
+  function chevron() {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '18'); s.setAttribute('height', '18');
+    s.setAttribute('class', 'chev'); s.setAttribute('aria-hidden', 'true');
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', 'M6 9l6 6 6-6'); p.setAttribute('fill', 'none');
+    p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '2');
+    p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
+    s.appendChild(p);
+    return s;
+  }
 
   // ---------- voices ----------
   // iPhone ships joke and very robotic voices; keep them out of the list.
@@ -68,17 +95,15 @@
     const sel = $('voiceSel');
     sel.textContent = '';
     if (!vs.length) {
-      const o = document.createElement('option');
-      o.textContent = 'Default voice';
+      const o = el('option', null, 'Default voice');
       o.value = '';
       sel.appendChild(o);
       state.voice = null;
       return;
     }
     vs.forEach((v) => {
-      const o = document.createElement('option');
+      const o = el('option', null, v.name + ' (' + v.lang + ')');
       o.value = v.voiceURI;
-      o.textContent = v.name + ' (' + v.lang + ')';
       sel.appendChild(o);
     });
     const saved = vs.find((v) => v.voiceURI === state.voiceURI);
@@ -108,13 +133,18 @@
     return out.filter((p) => p.trim().length);
   }
 
+  function setPauseIcon() {
+    $('pauseIcon').hidden = state.paused;
+    $('resumeIcon').hidden = !state.paused;
+    $('pauseBtn').setAttribute('aria-label', state.paused ? 'Resume' : 'Pause');
+  }
+
   function setPlaying(on, label, mode) {
     state.mode = on ? mode : null;
-    $('pauseBtn').disabled = !on;
-    $('stopBtn').disabled = !on;
-    $('pauseBtn').textContent = 'Pause';
     state.paused = false;
-    $('nowPlaying').textContent = on ? 'Now playing: ' + label : label || '';
+    setPauseIcon();
+    $('mini').hidden = !on;
+    if (on) $('nowPlaying').textContent = label;
   }
 
   function stopAll() {
@@ -124,7 +154,7 @@
   }
 
   function speak(text, label) {
-    if (!synth) { $('nowPlaying').textContent = 'Sorry, this phone cannot read aloud.'; return; }
+    if (!synth) { alertLine('Sorry, this phone cannot read aloud.'); return; }
     stopAll();
     const parts = chunk(text);
     if (!parts.length) return;
@@ -132,7 +162,7 @@
       const u = new SpeechSynthesisUtterance(p);
       if (state.voice) { u.voice = state.voice; u.lang = state.voice.lang; } else { u.lang = 'en-IN'; }
       u.rate = state.rate;
-      if (i === parts.length - 1) u.onend = () => setPlaying(false, 'Finished.');
+      if (i === parts.length - 1) u.onend = () => setPlaying(false);
       synth.speak(u);
     });
     setPlaying(true, label, 'speech');
@@ -142,7 +172,7 @@
     stopAll();
     player.src = src;
     player.playbackRate = state.rate;
-    player.onended = () => setPlaying(false, 'Finished.');
+    player.onended = () => setPlaying(false);
     player.onerror = () => speak(fallbackText, label);
     const p = player.play();
     if (p && p.catch) p.catch(() => speak(fallbackText, label));
@@ -151,81 +181,72 @@
 
   function togglePause() {
     if (state.mode === 'audio') {
-      if (state.paused) { player.play(); } else { player.pause(); }
+      if (state.paused) player.play(); else player.pause();
     } else if (synth) {
       if (state.paused) synth.resume(); else synth.pause();
     }
     state.paused = !state.paused;
-    $('pauseBtn').textContent = state.paused ? 'Resume' : 'Pause';
+    setPauseIcon();
   }
 
+  function alertLine(msg) { $('status').textContent = msg; }
+
+  function setRate(r) {
+    state.rate = Math.min(1.4, Math.max(0.6, Math.round(r * 10) / 10 || 1));
+    const label = state.rate.toFixed(1) + '×';
+    $('speedVal').textContent = label;
+    $('speedBtn').textContent = label;
+    $('speed').value = String(state.rate);
+    player.playbackRate = state.rate;
+    setPref('rate', String(state.rate));
+  }
 
   // ---------- topics (keyword matching on title + opening text) ----------
   const TOPICS = [
-    { key: 'kyc', name: 'KYC & AML', color: '#ff3d4e', re: /know your customer|\bkyc\b|money mule|anti-money|\baml\b|terrorist financing/ },
-    { key: 'forex', name: 'Forex', color: '#2f6bff', re: /foreign exchange|\bfema\b|a\.p\. \(dir|authorised persons?|authorised dealer|money changing|overseas|external commercial|export|import/ },
+    { key: 'kyc', name: 'KYC & AML', color: '#ff4757', re: /know your customer|\bkyc\b|money mule|anti-money|\baml\b|terrorist financing/ },
+    { key: 'forex', name: 'Forex', color: '#3b74ff', re: /foreign exchange|\bfema\b|a\.p\. \(dir|authorised persons?|authorised dealer|money changing|overseas|external commercial|export|import/ },
     { key: 'markets', name: 'Money markets', color: '#8fb0ff', re: /money market|call, notice|\brepo\b|government securit|g-sec|treasury bill|bond|derivative|liquidity/ },
     { key: 'payments', name: 'Payments', color: '#ffe58a', re: /payment system|payments? bank|\bupi\b|prepaid|card|wallet|\bneft\b|\brtgs\b|digital payment/ },
-    { key: 'coop', name: 'Co-op & rural banks', color: '#ffd23f', re: /co-operative|cooperative|\bucbs?\b|rural bank|local area bank/ },
+    { key: 'coop', name: 'Co-op banks', color: '#ffd23f', re: /co-operative|cooperative|\bucbs?\b|rural bank|local area bank/ },
     { key: 'lending', name: 'Loans & credit', color: '#ff8a94', re: /\bloans?\b|credit|lending|\bnpa\b|priority sector|advances|interest rate/ },
   ];
-  const OTHER = { key: 'other', name: 'Other', color: 'rgba(245,247,251,0.45)' };
-  state.filter = 'all';
+  const OTHER = { key: 'other', name: 'Other', color: 'rgba(243,244,247,0.4)' };
 
   function topicOf(it) {
     const hay = (it.title + ' ' + it.text.slice(0, 400)).toLowerCase();
     return TOPICS.find((t) => t.re.test(hay)) || OTHER;
   }
 
-  function renderTopics(items) {
-    const card = $('topicCard');
-    if (!items.length) { card.hidden = true; return; }
+  function renderChips(items) {
+    const box = $('chips');
+    box.textContent = '';
     const counts = new Map();
     items.forEach((it) => counts.set(it.topic.key, (counts.get(it.topic.key) || 0) + 1));
     const used = TOPICS.concat([OTHER]).filter((t) => counts.get(t.key))
       .sort((a, b) => counts.get(b.key) - counts.get(a.key));
-
-    const bar = $('topicBar');
-    bar.textContent = '';
-    used.forEach((t) => {
-      const seg = document.createElement('span');
-      seg.style.flexGrow = String(counts.get(t.key));
-      seg.style.background = t.color;
-      seg.dataset.key = t.key;
-      bar.appendChild(seg);
-    });
-
-    const chips = $('topicChips');
-    chips.textContent = '';
     const mk = (key, name, n, color) => {
-      const b = document.createElement('button');
+      const b = el('button', 'chip');
       b.type = 'button';
-      b.className = 'tchip';
+      b.dataset.key = key;
       b.setAttribute('aria-pressed', String(state.filter === key));
-      if (color) { const dot = document.createElement('i'); dot.style.background = color; b.appendChild(dot); }
+      if (color) { const dot = el('i'); dot.style.background = color; b.appendChild(dot); }
       b.appendChild(document.createTextNode(name + ' '));
-      const c = document.createElement('b'); c.textContent = String(n); b.appendChild(c);
-      b.addEventListener('click', () => { state.filter = (state.filter === key && key !== 'all') ? 'all' : key; applyFilter(); });
-      chips.appendChild(b);
+      b.appendChild(el('b', null, String(n)));
+      b.addEventListener('click', () => {
+        state.filter = (state.filter === key && key !== 'all') ? 'all' : key;
+        applyFilter();
+      });
+      box.appendChild(b);
     };
     mk('all', 'All', items.length, null);
     used.forEach((t) => mk(t.key, t.name, counts.get(t.key), t.color));
-    $('topicTotal').textContent = used.length + (used.length === 1 ? ' topic' : ' topics');
-    card.hidden = false;
+    box.hidden = used.length < 2;
   }
 
   function applyFilter() {
     const f = state.filter;
-    document.querySelectorAll('#list li[data-topic]').forEach((li) => { li.hidden = f !== 'all' && li.dataset.topic !== f; });
-    document.querySelectorAll('#topicChips .tchip').forEach((b, i) => {
-      const keys = ['all'].concat([...document.querySelectorAll('#topicBar span')].map((s) => s.dataset.key));
-      b.setAttribute('aria-pressed', String(keys[i] === f));
-    });
-    const bar = $('topicBar');
-    bar.classList.toggle('filtered', f !== 'all');
-    bar.querySelectorAll('span').forEach((s) => s.classList.toggle('on', s.dataset.key === f));
-    const shown = document.querySelectorAll('#list li[data-topic]:not([hidden])').length;
-    $('listHint').textContent = f === 'all' ? 'Tap to hear it in full' : shown + ' shown · tap chip to clear';
+    document.querySelectorAll('#list .item').forEach((li) => { li.hidden = f !== 'all' && li.dataset.topic !== f; });
+    document.querySelectorAll('#chips .chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.key === f)));
   }
 
   // ---------- "new since you last opened" ----------
@@ -239,11 +260,9 @@
     const badge = $('newBadge');
     badge.hidden = n === 0;
     badge.textContent = n + ' new';
-    // Remember everything shown now, so next time only fresh circulars light up.
     const merged = items.map((it) => it.id).filter(Boolean).concat([...seenSet]);
     setPref('seenIds', JSON.stringify([...new Set(merged)].slice(0, 200)));
   }
-
 
   // ---------- freshness status ----------
   function dayDiff(a, b) {
@@ -262,43 +281,27 @@
   function renderStatus(d) {
     const now = new Date();
     const dates = d.items.map((it) => it.date).filter(Boolean).sort();
-    const latest = dates.length ? new Date(dates[dates.length - 1] + 'T00:00:00') : null;
+    const latest = dates.length ? day(dates[dates.length - 1]) : null;
     const checked = d.updated ? new Date(d.updated) : null;
-    const box = $('updated');
+    const box = $('status');
     box.textContent = '';
-
-    const line = (cls, label, value) => {
-      const p = document.createElement('span');
-      p.className = 'stat ' + cls;
-      const i = document.createElement('i');
-      const b = document.createElement('b');
-      b.textContent = label + ' ';
-      p.append(i, b, document.createTextNode(value));
-      box.appendChild(p);
-    };
-
-    if (latest && !isNaN(latest)) {
-      const short = latest.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-      line('stat-latest', 'Last RBI circular', short + ' · ' + relDay(latest, now));
-    }
     if (checked && !isNaN(checked)) {
       const hrs = (now - checked) / 3600000;
+      const dot = el('i', 'dot' + (hrs > 26 ? ' stale' : ''));
       const time = checked.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
-      const day = relDay(checked, now);
-      const when = day === 'today' || day === 'yesterday'
-        ? day + ', ' + time
-        : checked.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + ', ' + time;
-      line(hrs > 26 ? 'stat-stale' : 'stat-checked', 'App checked', when);
+      const rd = relDay(checked, now);
+      const when = (rd === 'today' || rd === 'yesterday' ? rd : shortDate(checked.toISOString().slice(0, 10))) + ' ' + time;
+      const l1 = el('span', 'status-line1');
+      l1.append(dot, el('span', null, 'Checked ' + when));
+      box.appendChild(l1);
     }
-    if (latest && checked && dayDiff(latest, checked) >= 1) {
-      const note = document.createElement('span');
-      note.className = 'stat-note';
-      note.textContent = 'No new RBI circulars since then. The app is up to date.';
-      box.appendChild(note);
+    if (latest && !isNaN(latest)) {
+      const fresh = checked && dayDiff(latest, checked) >= 1 ? ' · nothing newer yet' : '';
+      box.appendChild(el('span', 'status-line2', 'Last RBI circular ' + shortDate(dates[dates.length - 1]) + fresh));
     }
   }
 
-  // ---------- AI breakdown (gist, applies to, deadlines, actions) ----------
+  // ---------- AI breakdown ----------
   function cleanAi(a) {
     if (!a || typeof a !== 'object') return null;
     const arr = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
@@ -316,70 +319,12 @@
     return out.gist ? out : null;
   }
 
-  function el(tag, cls, text) {
-    const e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text) e.textContent = text;
-    return e;
-  }
+  function isImmediate(dl) { return !dl.date && /immediate/i.test(dl.what + ' ' + dl.quote); }
 
-  function isImmediate(dl) {
-    return !dl.date && /immediate/i.test(dl.what + ' ' + dl.quote);
-  }
-
-  function dlLabel(dl, it) {
-    if (dl.date) return new Date(dl.date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-    if (isImmediate(dl)) return 'Immediately' + (it.date ? ' (' + new Date(it.date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + ')' : '');
-    return 'Date in circular';
-  }
-
-  function quoteBox(q) {
-    const b = el('blockquote', 'src-quote');
-    b.appendChild(el('span', 'src-label', 'From the circular'));
-    b.appendChild(document.createTextNode('“' + q + '”'));
-    return b;
-  }
-
-  function buildBreakdown(it) {
-    const a = it.ai;
-    const wrap = el('div', 'ai-wrap');
-    const gist = el('p', 'gist');
-    gist.appendChild(el('span', 'ai-tag', 'AI'));
-    gist.appendChild(document.createTextNode(a.gist));
-    wrap.appendChild(gist);
-    if (a.applies.length) {
-      const row = el('div', 'applies');
-      row.appendChild(el('span', 'applies-label', 'Applies to'));
-      a.applies.forEach((x) => row.appendChild(el('span', 'apply-chip', x)));
-      wrap.appendChild(row);
-    }
-    if (a.deadlines.length || a.actions.length) {
-      const det = el('details', 'breakdown');
-      const n = a.deadlines.length + a.actions.length;
-      det.appendChild(el('summary', null, 'Dates & action points (' + n + ')'));
-      if (a.deadlines.length) {
-        det.appendChild(el('h4', null, 'Key dates'));
-        a.deadlines.forEach((dl) => {
-          const box = el('div', 'bd-item');
-          const head = el('div', 'bd-head');
-          head.appendChild(el('span', 'date-pill', dlLabel(dl, it)));
-          head.appendChild(el('span', null, dl.what));
-          box.append(head, quoteBox(dl.quote));
-          det.appendChild(box);
-        });
-      }
-      if (a.actions.length) {
-        det.appendChild(el('h4', null, 'What to do'));
-        a.actions.forEach((ac) => {
-          const box = el('div', 'bd-item');
-          box.append(el('div', 'bd-head action', ac.text), quoteBox(ac.quote));
-          det.appendChild(box);
-        });
-      }
-      det.appendChild(el('p', 'small dim', 'AI picked these out. Each one shows the exact line it came from, so check it there.'));
-      wrap.appendChild(det);
-    }
-    return wrap;
+  function whenLabel(dl) {
+    if (dl.date) return day(dl.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    if (isImmediate(dl)) return 'Immediately';
+    return 'Time limit';
   }
 
   function breakdownSpeech(it) {
@@ -387,15 +332,90 @@
     let t = it.title + '. In short: ' + a.gist + ' ';
     if (a.applies.length) t += 'This applies to ' + a.applies.join(', ') + '. ';
     a.deadlines.forEach((dl) => {
-      t += (dl.date ? 'On ' + niceDate(dl.date) + ': ' : isImmediate(dl) ? 'With immediate effect: ' : 'Key date: ') + dl.what + '. ';
+      t += (dl.date ? 'On ' + niceDate(dl.date) + ': ' : isImmediate(dl) ? 'With immediate effect: ' : 'Time limit: ') + dl.what + '. ';
     });
     if (a.actions.length) t += 'What to do: ' + a.actions.map((x) => x.text).join('. ') + '. ';
     return t;
   }
 
-  function renderDeadlines(items) {
-    const card = $('deadlineCard');
-    const list = $('deadlineList');
+  function point(whenText, text, quote) {
+    const p = el('div', 'point');
+    const head = el('div', 'point-head');
+    if (whenText) head.appendChild(el('span', 'when', whenText));
+    head.appendChild(el('span', null, text));
+    p.append(head, el('p', 'quote', '“' + quote + '”'));
+    return p;
+  }
+
+  function buildBody(it) {
+    const body = el('div', 'item-body');
+    const a = it.ai;
+    if (a && a.applies.length) {
+      const row = el('div', 'applies');
+      a.applies.forEach((x) => row.appendChild(el('span', 'tag', x)));
+      body.appendChild(row);
+    }
+    if (a && a.deadlines.length) {
+      body.appendChild(el('p', 'sec', 'Key dates'));
+      a.deadlines.forEach((dl) => body.appendChild(point(whenLabel(dl), dl.what, dl.quote)));
+    }
+    if (a && a.actions.length) {
+      body.appendChild(el('p', 'sec', 'What to do'));
+      a.actions.forEach((ac) => body.appendChild(point('', ac.text, ac.quote)));
+    }
+    if (a) body.appendChild(el('p', 'fine', 'AI summary. Quotes are copied from the circular, so check them there before acting.'));
+
+    const acts = el('div', 'actions');
+    if (a) {
+      const k = el('button', 'pill-btn primary', '▶︎ Key points');
+      k.type = 'button';
+      k.addEventListener('click', () => speak(breakdownSpeech(it), it.title));
+      acts.appendChild(k);
+    }
+    const full = el('button', 'pill-btn' + (a ? '' : ' primary'), '▶︎ Full circular');
+    full.type = 'button';
+    full.addEventListener('click', () => {
+      const intro = it.title + '. ' + (it.date ? 'Dated ' + niceDate(it.date) + '. ' : '');
+      speak(intro + (it.text || 'The full text is not available. Please open it on the RBI website.'), it.title);
+    });
+    acts.appendChild(full);
+    if (it.link) {
+      const l = el('a', 'text-link', 'RBI site');
+      l.href = it.link;
+      l.target = '_blank';
+      l.rel = 'noopener noreferrer';
+      acts.appendChild(l);
+    }
+    body.appendChild(acts);
+    return body;
+  }
+
+  function toggleItem(idx, forceOpen) {
+    const items = document.querySelectorAll('#list .item');
+    const was = state.open;
+    state.open = forceOpen || was !== idx ? idx : -1;
+    items.forEach((li) => {
+      const i = Number(li.dataset.idx);
+      const on = i === state.open;
+      li.classList.toggle('open', on);
+      li.querySelector('.item-head').setAttribute('aria-expanded', String(on));
+      const body = li.querySelector('.item-body');
+      if (on && !body) li.appendChild(buildBody(state.data.items[i]));
+      if (!on && body) body.remove();
+    });
+  }
+
+  // ---------- views ----------
+  function setView(v) {
+    state.view = v;
+    $('viewList').hidden = v !== 'list';
+    $('viewDates').hidden = v !== 'dates';
+    $('tabList').setAttribute('aria-selected', String(v === 'list'));
+    $('tabDates').setAttribute('aria-selected', String(v === 'dates'));
+  }
+
+  function renderDates(items) {
+    const list = $('dateList');
     list.textContent = '';
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const rows = [];
@@ -405,10 +425,10 @@
       it.ai.deadlines.forEach((dl) => {
         let when = null;
         if (dl.date) {
-          when = new Date(dl.date + 'T00:00:00');
-          if (isNaN(when) || (today - when) / 86400000 > 7) return; // skip dates more than a week past
+          when = day(dl.date);
+          if (isNaN(when) || (today - when) / 86400000 > 7) return;
         } else if (isImmediate(dl) && it.date) {
-          when = new Date(it.date + 'T00:00:00');
+          when = day(it.date);
           if ((today - when) / 86400000 > 14) return;
         } else return;
         const key = it.title + '|' + dl.what;
@@ -418,31 +438,36 @@
       });
     });
     rows.sort((a, b) => a.when - b.when);
-    if (!rows.length) { card.hidden = true; return; }
-    rows.slice(0, 8).forEach((r) => {
-      const li = el('li');
-      const btn = el('button', 'dl-row');
+    $('datesCount').textContent = rows.length ? String(rows.length) : '';
+    if (!rows.length) {
+      list.appendChild(el('li', 'item empty', 'No upcoming dates in the latest circulars.'));
+      return;
+    }
+    rows.slice(0, 12).forEach((r) => {
+      const li = el('li', 'item');
+      const btn = el('button', 'date-row');
       btn.type = 'button';
-      const days = Math.round((r.when - today) / 86400000);
-      const pill = el('span', 'date-pill ' + (days < 0 ? 'past' : days <= 30 ? 'soon' : ''), dlLabel(r.dl, r.it));
-      const body = el('span', 'dl-body');
-      body.append(el('span', 'dl-what', r.dl.what), el('span', 'dl-from', r.it.title));
-      btn.append(pill, body);
+      const box = el('span', 'date-box' + (r.dl.date ? '' : ' now'));
+      if (r.dl.date) {
+        box.append(el('b', null, String(r.when.getDate())),
+          el('small', null, r.when.toLocaleDateString('en-IN', { month: 'short' })));
+      } else {
+        box.append(el('b', null, 'NOW'), el('small', null, shortDate(r.it.date)));
+      }
+      const txt = el('span', 'date-text');
+      txt.append(el('span', 'date-what', r.dl.what), el('span', 'date-from', r.it.title));
+      btn.append(box, txt);
       btn.addEventListener('click', () => {
+        setView('list');
         state.filter = 'all';
         applyFilter();
-        const target = document.querySelector('#list li[data-idx="' + r.idx + '"]');
-        if (target) {
-          const det = target.querySelector('details.breakdown');
-          if (det) det.open = true;
-          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
+        toggleItem(r.idx, true);
+        const target = document.querySelector('#list .item[data-idx="' + r.idx + '"]');
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
       li.appendChild(btn);
       list.appendChild(li);
     });
-    $('deadlineTotal').textContent = rows.length + (rows.length === 1 ? ' date' : ' dates');
-    card.hidden = false;
   }
 
   // ---------- data ----------
@@ -459,11 +484,7 @@
     const b = d.briefing && typeof d.briefing === 'object' ? d.briefing : {};
     return {
       updated: str(d.updated, 40),
-      briefing: {
-        kind: b.kind === 'ai' ? 'ai' : 'extract',
-        text: str(b.text, 4000),
-        audio: safeAudio(str(b.audio, 80)),
-      },
+      briefing: { kind: b.kind === 'ai' ? 'ai' : 'extract', text: str(b.text, 4000), audio: safeAudio(str(b.audio, 80)) },
       items,
     };
   }
@@ -471,70 +492,45 @@
   function render() {
     const d = state.data;
     renderStatus(d);
-    const count = $('count');
-    if (count) count.textContent = String(d.items.length);
     const hasBrief = d.briefing.text.length > 0;
     $('playBriefing').disabled = !hasBrief;
+    $('playSub').textContent = d.briefing.kind === 'ai'
+      ? 'AI summary of the latest ' + Math.min(5, d.items.length) + ' circulars'
+      : 'Opening lines of the latest circulars';
     const note = $('aiNote');
     note.hidden = !hasBrief;
     note.textContent = d.briefing.kind === 'ai'
-      ? 'This summary is written by AI. Listen to the full circular before acting on anything.'
-      : 'AI summary unavailable today, so this reads the opening lines of each circular.';
+      ? 'Written by AI. Check the full circular before acting.'
+      : 'AI summary unavailable right now, so this reads the opening lines instead.';
 
     d.items.forEach((it) => { it.topic = topicOf(it); });
     markNew(d.items);
-    renderTopics(d.items);
-    renderDeadlines(d.items);
+    renderChips(d.items);
+    renderDates(d.items);
 
     const list = $('list');
     list.textContent = '';
     if (!d.items.length) {
-      const li = document.createElement('li');
-      li.textContent = 'No circulars yet. The first update will appear soon.';
-      list.appendChild(li);
+      list.appendChild(el('li', 'item empty', 'No circulars yet. The first update will appear soon.'));
       return;
     }
     d.items.forEach((it, idx) => {
-      const li = document.createElement('li');
+      const li = el('li', 'item');
       li.dataset.topic = it.topic.key;
       li.dataset.idx = String(idx);
-      if (it.isNew) li.classList.add('is-new');
-      const t = document.createElement('div');
-      t.className = 'title';
-      if (it.isNew) { const tag = document.createElement('span'); tag.className = 'tag-new'; tag.textContent = 'NEW'; t.appendChild(tag); }
-      t.appendChild(document.createTextNode(it.title));
-      const m = document.createElement('div');
-      m.className = 'meta';
-      m.textContent = [niceDate(it.date), it.topic.name].filter(Boolean).join(' · ');
-      const row = document.createElement('div');
-      row.className = 'row';
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.textContent = '▶︎ Read full circular';
-      btn.addEventListener('click', () => {
-        const intro = it.title + '. ' + (it.date ? 'Dated ' + niceDate(it.date) + '. ' : '');
-        speak(intro + (it.text || 'The full text is not available. Please open it on the RBI website.'), it.title);
-      });
-      if (it.ai) {
-        const sb = document.createElement('button');
-        sb.type = 'button';
-        sb.className = 'ghost';
-        sb.textContent = '▶︎ Hear key points';
-        sb.addEventListener('click', () => speak(breakdownSpeech(it), it.title + ' (key points)'));
-        row.appendChild(sb);
-      }
-      row.appendChild(btn);
-      if (it.link) {
-        const a = document.createElement('a');
-        a.href = it.link;
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-        a.textContent = 'Open on RBI site';
-        row.appendChild(a);
-      }
-      li.append(t, m);
-      if (it.ai) li.appendChild(buildBreakdown(it));
-      li.appendChild(row);
+      const head = el('button', 'item-head');
+      head.type = 'button';
+      head.setAttribute('aria-expanded', 'false');
+      const top = el('div', 'item-top');
+      top.append(el('span', 'item-title', it.title), chevron());
+      const meta = el('div', 'meta');
+      if (it.isNew) meta.appendChild(el('span', 'new-dot', 'NEW ·'));
+      const dot = el('i'); dot.style.background = it.topic.color;
+      meta.append(dot, el('span', null, [shortDate(it.date), it.topic.name].filter(Boolean).join(' · ')));
+      head.append(top, meta);
+      if (it.ai) head.appendChild(el('p', 'gist', it.ai.gist));
+      head.addEventListener('click', () => toggleItem(idx));
+      li.appendChild(head);
       list.appendChild(li);
     });
     applyFilter();
@@ -547,7 +543,7 @@
       state.data = validate(await res.json());
       render();
     } catch (e) {
-      $('updated').textContent = 'Could not load updates. Check your internet and reopen the app.';
+      alertLine('Could not load updates. Check your internet and reopen the app.');
     }
   }
 
@@ -563,18 +559,18 @@
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       state.deferredPrompt = e;
-      text.textContent = 'Add it to your home screen so it opens like an app.';
+      text.textContent = 'Add it to your home screen to open it like an app.';
       $('installBtn').hidden = false;
       box.hidden = false;
     });
 
     if (isIOS) {
       text.textContent = /CriOS/.test(ua)
-        ? 'Tap the Share icon in the address bar, then “Add to Home Screen”.'
-        : 'Tap the Share button at the bottom, then “Add to Home Screen”.';
+        ? 'Install: tap Share in the address bar, then “Add to Home Screen”.'
+        : 'Install: tap Share below, then “Add to Home Screen”.';
       box.hidden = false;
     } else if (/Android/.test(ua)) {
-      text.textContent = 'Tap ⋮ at the top right, then “Install app” or “Add to Home screen”.';
+      text.textContent = 'Install: tap ⋮ at the top right, then “Install app”.';
       box.hidden = false;
     }
 
@@ -591,33 +587,40 @@
 
   // ---------- wire up ----------
   const r = parseFloat(getPref('rate'));
-  if (r >= 0.6 && r <= 1.4) state.rate = r;
+  setRate(r >= 0.6 && r <= 1.4 ? r : 1);
   state.voiceURI = getPref('voice') || '';
-  $('speed').value = String(state.rate);
-  $('speedVal').textContent = state.rate.toFixed(1) + '×';
-  $('speed').addEventListener('input', (e) => {
-    state.rate = Math.min(1.4, Math.max(0.6, parseFloat(e.target.value) || 1));
-    $('speedVal').textContent = state.rate.toFixed(1) + '×';
-    player.playbackRate = state.rate;
-    setPref('rate', String(state.rate));
+
+  $('speed').addEventListener('input', (e) => setRate(parseFloat(e.target.value)));
+  $('speedBtn').addEventListener('click', () => {
+    const steps = [0.8, 1, 1.2, 1.4];
+    const next = steps.find((s) => s > state.rate + 0.01) || steps[0];
+    setRate(next); // audio changes at once; phone speech picks it up on the next item
   });
   $('voiceSel').addEventListener('change', (e) => {
     const v = englishVoices().find((x) => x.voiceURI === e.target.value);
     if (v) { state.voice = v; state.voiceURI = v.voiceURI; setPref('voice', v.voiceURI); }
   });
-  $('voiceTest').addEventListener('click', () => {
-    speak('This is how full circulars will sound with this voice.', 'Voice test');
-  });
+  $('voiceTest').addEventListener('click', () => speak('This is how full circulars will sound with this voice.', 'Voice test'));
+
+  const openSheet = (on) => { $('sheet').hidden = !on; };
+  $('settingsBtn').addEventListener('click', () => openSheet(true));
+  $('sheetClose').addEventListener('click', () => openSheet(false));
+  $('sheet').addEventListener('click', (e) => { if (e.target === $('sheet')) openSheet(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') openSheet(false); });
+
+  $('tabList').addEventListener('click', () => setView('list'));
+  $('tabDates').addEventListener('click', () => setView('dates'));
+
   $('playBriefing').addEventListener('click', () => {
     const d = state.data;
     if (!d) return;
     const when = d.updated ? 'updated ' + niceDate(d.updated) : '';
     const text = 'Here is your RBI briefing, ' + when + '. ' + d.briefing.text;
-    if (d.briefing.audio) playAudio(d.briefing.audio, "Today's RBI briefing", text);
-    else speak(text, "Today's RBI briefing");
+    if (d.briefing.audio) playAudio(d.briefing.audio, "Today's briefing", text);
+    else speak(text, "Today's briefing");
   });
   $('pauseBtn').addEventListener('click', togglePause);
-  $('stopBtn').addEventListener('click', () => { stopAll(); setPlaying(false, 'Stopped.'); });
+  $('stopBtn').addEventListener('click', () => { stopAll(); setPlaying(false); });
 
   if (synth) {
     refreshVoices();

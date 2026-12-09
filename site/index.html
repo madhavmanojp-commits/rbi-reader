@@ -10,7 +10,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="RBI Updates">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="theme-color" content="#06070d">
+  <meta name="theme-color" content="#0b0c10">
   <title>RBI Updates</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
@@ -18,108 +18,95 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="bg" aria-hidden="true">
-    <span class="blob blob-blue"></span>
-    <span class="blob blob-yellow"></span>
-    <span class="blob blob-red"></span>
-    <span class="grain"></span>
-  </div>
-
   <main>
-    <nav class="topbar">
+    <header class="top">
       <div class="brand">
         <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span>rbi<b>.</b>updates</span>
+        <span>RBI Updates</span>
       </div>
-      <span class="pill live"><i aria-hidden="true"></i>Live feed</span>
-    </nav>
+      <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      </button>
+    </header>
 
-    <section id="installBox" class="glass install" hidden>
-      <div>
-        <strong>Install the app</strong>
-        <p id="installText"></p>
-      </div>
-      <button id="installBtn" class="chip solid" type="button" hidden>Install</button>
-      <button id="installClose" class="icon-btn" type="button" aria-label="Hide install tip">✕</button>
+    <section id="installBox" class="install" hidden>
+      <p id="installText"></p>
+      <button id="installBtn" class="link-btn" type="button" hidden>Install</button>
+      <button id="installClose" class="icon-btn sm" type="button" aria-label="Hide install tip">✕</button>
     </section>
 
-    <section class="hero">
-      <p class="eyebrow">Today's briefing <span id="newBadge" class="new-badge" hidden></span></p>
-      <h1>What's new<br>from <span class="grad">RBI</span></h1>
-      <p id="updated" class="sub">Loading…</p>
-
-      <div class="hero-row">
-        <button id="playBriefing" class="play" type="button" disabled aria-label="Play today's RBI briefing">
-          <span class="play-ring" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="30" height="30"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
-          </span>
-          <span class="play-text">Play briefing<small>AI summary · about 2 min</small></span>
-        </button>
-      </div>
-
-      <div class="glass card-float" aria-hidden="true">
-        <div class="cf-top">
-          <span class="cf-chip"></span>
-          <span class="cf-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-        </div>
-        <p class="cf-num"><span id="count">--</span> circulars</p>
-        <p class="cf-label">Latest from the Reserve Bank of India</p>
-      </div>
+    <section class="intro">
+      <h1>Today's briefing</h1>
+      <p id="status" class="status" aria-live="polite">Loading…</p>
     </section>
 
-    <p id="aiNote" class="note" hidden></p>
+    <button id="playBriefing" class="play-card" type="button" disabled>
+      <span class="play-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>
+      </span>
+      <span class="play-copy">
+        <strong>Play briefing</strong>
+        <small id="playSub">AI summary of the latest circulars</small>
+      </span>
+      <span id="newBadge" class="badge" hidden></span>
+    </button>
+    <p id="aiNote" class="fine" hidden></p>
 
-    <section id="topicCard" class="glass topics" hidden aria-label="What the latest circulars are about">
-      <div class="topics-head">
-        <h2 class="h-small">What's in the news</h2>
-        <span id="topicTotal" class="small dim"></span>
-      </div>
-      <div id="topicBar" class="topic-bar" aria-hidden="true"></div>
-      <div id="topicChips" class="chips" role="group" aria-label="Filter circulars by topic"></div>
-    </section>
-
-    <section id="deadlineCard" class="glass deadlines" hidden aria-label="Key dates from recent circulars">
-      <div class="topics-head">
-        <h2 class="h-small">Key dates</h2>
-        <span id="deadlineTotal" class="small dim"></span>
-      </div>
-      <ul id="deadlineList" class="dl-list"></ul>
-      <p class="small dim">Picked out by AI. Tap one to see the exact line in the circular.</p>
-    </section>
-
-    <section class="glass player-bar" aria-label="Playback controls">
-      <p id="nowPlaying" class="now" aria-live="polite">Nothing playing</p>
-      <div class="ctrl-row">
-        <button id="pauseBtn" class="chip" type="button" disabled>Pause</button>
-        <button id="stopBtn" class="chip" type="button" disabled>Stop</button>
-      </div>
-      <label class="speed">
-        <span>Speed <strong id="speedVal">1.0×</strong></span>
-        <input id="speed" type="range" min="0.6" max="1.4" step="0.1" value="1">
-      </label>
-    </section>
-
-    <details class="glass voicebox">
-      <summary>Voice for full circulars</summary>
-      <label for="voiceSel" class="small">Choose a voice</label>
-      <div class="row">
-        <select id="voiceSel"></select>
-        <button id="voiceTest" class="chip" type="button">Test</button>
-      </div>
-      <p class="small dim">For a more natural voice on iPhone: Settings → Accessibility → Spoken Content → Voices → English, and download one marked “Enhanced” or “Premium”. Then reopen this app and pick it here.</p>
-    </details>
-
-    <div class="section-head">
-      <h2>Latest circulars</h2>
-      <span id="listHint" class="small dim">Tap to hear it in full</span>
+    <div class="tabs" role="tablist" aria-label="View">
+      <button id="tabList" class="tab" type="button" role="tab" aria-selected="true">Circulars</button>
+      <button id="tabDates" class="tab" type="button" role="tab" aria-selected="false">Key dates <span id="datesCount"></span></button>
     </div>
-    <ul id="list"></ul>
 
-    <footer class="small dim">
+    <section id="viewList">
+      <div id="chips" class="chips" role="group" aria-label="Filter by topic"></div>
+      <ul id="list" class="list"></ul>
+    </section>
+
+    <section id="viewDates" hidden>
+      <ul id="dateList" class="list dates"></ul>
+      <p class="fine">Dates are picked out by AI. Tap one to see the exact line in the circular.</p>
+    </section>
+
+    <footer class="fine">
       Unofficial reader. Text comes from the Reserve Bank of India's public notifications feed.
       Always check the official circular on rbi.org.in before acting on it.
     </footer>
   </main>
+
+  <div id="mini" class="mini" hidden>
+    <div class="mini-text">
+      <small>Now playing</small>
+      <span id="nowPlaying"></span>
+    </div>
+    <button id="speedBtn" class="mini-btn speed-btn" type="button" aria-label="Change speed">1.0×</button>
+    <button id="pauseBtn" class="mini-btn" type="button" aria-label="Pause">
+      <svg id="pauseIcon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+      <svg id="resumeIcon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" hidden><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg>
+    </button>
+    <button id="stopBtn" class="mini-btn" type="button" aria-label="Stop">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M6 6h12v12H6z"/></svg>
+    </button>
+  </div>
+
+  <div id="sheet" class="sheet-wrap" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet-head">
+        <h2 id="sheetTitle">Settings</h2>
+        <button id="sheetClose" class="icon-btn sm" type="button" aria-label="Close settings">✕</button>
+      </div>
+      <label class="field">
+        <span>Reading speed <b id="speedVal">1.0×</b></span>
+        <input id="speed" type="range" min="0.6" max="1.4" step="0.1" value="1">
+      </label>
+      <label class="field" for="voiceSel"><span>Voice for full circulars</span></label>
+      <div class="row">
+        <select id="voiceSel"></select>
+        <button id="voiceTest" class="pill-btn" type="button">Test</button>
+      </div>
+      <p class="fine">For a more natural voice on iPhone: Settings → Accessibility → Spoken Content → Voices → English, and download one marked “Enhanced” or “Premium”. Then reopen this app and pick it here.</p>
+    </div>
+  </div>
+
   <audio id="player" preload="none"></audio>
   <script src="app.js"></script>
 </body>
