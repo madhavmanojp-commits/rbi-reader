@@ -522,7 +522,7 @@
       head.type = 'button';
       head.setAttribute('aria-expanded', 'false');
       const top = el('div', 'item-top');
-      top.append(el('span', 'item-title', it.title), chevron());
+      top.append(el('span', 'num n' + (idx % 3), String(idx + 1).padStart(2, '0')), el('span', 'item-title', it.title), chevron());
       const meta = el('div', 'meta');
       if (it.isNew) meta.appendChild(el('span', 'new-dot', 'NEW ·'));
       const dot = el('i'); dot.style.background = it.topic.color;
