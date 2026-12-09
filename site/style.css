@@ -223,3 +223,5 @@ select {
 
 @media (prefers-reduced-motion: reduce) { .chev { transition: none; } .blob { animation: none; } }
 .item-head .meta, .item-head .gist { margin-left: 40px; }
+/* keep the header clear of the clock and camera cutout when opened from the home screen */
+@media (display-mode: standalone) { body { padding-top: max(env(safe-area-inset-top), 50px); } }
