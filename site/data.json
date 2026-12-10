@@ -1,20 +1,37 @@
 {
- "updated": "2026-12-09T23:54:12+00:00",
+ "updated": "2026-12-10T06:19:48+00:00",
  "source": "https://www.rbi.org.in/notifications_rss.xml",
  "briefing": {
   "kind": "ai",
-  "text": "The first circular is the Foreign Exchange Management Debt Instruments Fifth Amendment Regulations, 2026, dated December 4, 2026. It applies to individual persons resident outside India, including Non-resident Indians and Overseas Citizens of India. It updates rules allowing them to purchase permitted instruments on a repatriation basis, subscribe to the National Pension System, and use certain instruments as collateral. \n\nThe second and third circulars are the Reserve Bank of India Non-resident Investment in Debt Instruments Directions, 2026, and A.P. DIR Series Circular Number 31, both dated December 4, 2026, and applying to Authorised Dealer Category-One banks. They establish a single access route for Foreign Portfolio Investors in corporate debt securities, withdrawing the previous 15 percent investment limit, issue-wise limit, minimum residual maturity requirement, and the Voluntary Retention Route. They also simplify debt investments for non-resident individuals without needing FPI registration. \n\nThe fourth circular, dated December 4, 2026, applies to all banks regarding penal interest on cash reserve ratio and statutory liquidity ratio shortfalls. Following an upward revision of the Bank Rate by 50 basis points from 5.75 percent to 6.25 percent, penal interest rates linked to the Bank Rate have increased correspondingly with immediate effect. \n\nThe fifth circular, dated December 4, 2026, applies to all Primary Dealers and announces an increase in the policy repo rate under the liquidity adjustment facility by 50 basis points from 5.50 percent to 6.00 percent. Consequently, the Standing Liquidity Facility for Primary Dealers is available at the revised repo rate of 6.00 percent with immediate effect.",
+  "text": "Here is your RBI briefing.\n\nFirst, for the concerned lead banks, the Reserve Bank has reassigned lead bank responsibility for North East Delhi from Punjab National Bank to Canara Bank, leaving other districts unchanged.\n\nSecond, under the fifth amendment to the FEMA Debt Instruments Regulations, effective upon official gazette publication, individual persons resident outside India, including NRIs and OCIs, may purchase permitted debt instruments without limit on a repatriation basis.\n\nThird, the Reserve Bank issued non-resident investment directions for debt instruments with immediate effect for persons resident outside India. Because key parts of this text are truncated, you should listen to the full circular for complete operational terms.\n\nFourth, addressing all authorised persons with immediate effect, an accompanying circular launches the Single Access Route for corporate debt, abolishing the fifteen percent limit and residual maturity rules, closing the Voluntary Retention Route to fresh investments, and allowing individual non-residents to invest without FPI registration.\n\nFinally, for all banks, the Bank Rate has been increased to 6.25 percent with immediate effect, raising penal interest rates on CRR and SLR shortfalls to 9.25 percent or 11.25 percent depending on the duration.",
   "covers": [
+   "61b0b9c01b889fce",
    "f04ed0067a5f5b8f",
    "10f173e1976f32ee",
    "63fb6c103f25dafe",
-   "a4d40e4d8ee881f9",
-   "9b7117ac8916a279"
+   "a4d40e4d8ee881f9"
   ],
-  "audio": "briefing.mp3?v=c6eb6f37525b",
-  "audio_hash": "c6eb6f37525b"
+  "audio": "briefing.mp3?v=fcb2896d4a91",
+  "audio_hash": "fcb2896d4a91"
  },
  "items": [
+  {
+   "id": "61b0b9c01b889fce",
+   "title": "Re-organisation of districts in the NCT of Delhi - Lead Bank responsibility - North East district",
+   "date": "2026-12-10",
+   "link": "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13781&Mode=0",
+   "text": "RBI/2026-27/326\nFIDD.CO.LBS.BC.No.13/02.08.001/2026-27\nDecember 9, 2026\n\nThe Chairman / Managing Director & Chief Executive Officer\nLead Bank concerned\n\nMadam/ Dear Sir,\n\nRe-organisation of districts in the NCT of Delhi - Lead Bank responsibility - North East district\n\nPlease refer to the circular No. FIDD.CO.LBS.BC.No.12/02.08.001/2026-27 dated October 26, 2026 on the assignment of Lead Bank (LB) responsibility in the re-organised districts of the National Capital Territory of Delhi (NCT of Delhi).\n\n2. In continuation of the same, the Lead Bank responsibility in respect of the district of North East Delhi stands modified as below:\n\nSr. No Name of District Existing Lead Bank District Working Code Newly Assigned Lead Bank\n\n1. North East Delhi Punjab National Bank 366 Canara Bank\n\n3. There is no change in the Lead Banks of other districts in the NCT of Delhi.\n\nYours faithfully,\n\n(Nisha Nambiar)\nChief General Manager-in-Charge",
+   "ai": {
+    "gist": "Lead Bank responsibility for the North East Delhi district has been reassigned from Punjab National Bank to Canara Bank. Lead Bank responsibilities for other districts in the NCT of Delhi remain unchanged.",
+    "applies_to": [
+     "Lead Bank concerned"
+    ],
+    "deadlines": [],
+    "actions": [],
+    "src": "df3ee28efbe7",
+    "v": 1
+   }
+  },
   {
    "id": "f04ed0067a5f5b8f",
    "title": "Foreign Exchange Management (Debt Instruments) (Fifth Amendment) Regulations, 2026",
@@ -294,23 +311,6 @@
      }
     ],
     "src": "2f5a9ae43e01",
-    "v": 1
-   }
-  },
-  {
-   "id": "df1b377d1f779471",
-   "title": "Reserve Bank of India (Urban Co-operative Banks – Licensing, Scheduling and Regulatory Classification) Repeal Guidelines, 2026",
-   "date": "2026-11-30",
-   "link": "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13771&Mode=0",
-   "text": "RBI/DOR/2026-27/318\nCO.DOR.RAUG.No.269/07-01-000/2026-2027\n\nNovember 30, 2026\n\nReserve Bank of India (Urban Co-operative Banks – Licensing, Scheduling and Regulatory Classification) Repeal Guidelines, 2026\n\nThe Reserve Bank of India being satisfied that it is necessary and expedient in the public interest to do so, hereby repeals the Reserve Bank of India (Urban Co-operative Banks – Licensing, Scheduling and Regulatory Classification) Guidelines, 2025 (RBI/DOR/2025-26/269) issued on December 04, 2025. The Guidelines have now been replaced with Reserve Bank of India (Urban Co-operative Banks – Licensing, Scheduling and Regulatory Classification) Guidelines, 2026.\n\n2. Notwithstanding such repeal, any action taken or purported to have been taken, or initiated under the repealed guidelines shall continue to be governed by the provisions thereof. All approvals or acknowledgments granted under these repealed guidelines shall be deemed as governed by these guidelines. Further, the repeal of these guidelines shall not in any way prejudicially affect:\n\n(1) any right, obligation or liability acquired, accrued, or incurred thereunder;\n\n(2) any, penalty, forfeiture, or punishment incurred in respect of any contravention committed thereunder;\n\n(3) any investigation, legal proceeding, or remedy in respect of any such right, privilege, obligation, liability, penalty, forfeiture, or punishment as aforesaid; and any such investigation, legal proceedings or remedy may be instituted, continued, or enforced and any such penalty, forfeiture or punishment may be imposed as if those directions, instructions, or guidelines had not been repealed.\n\n(Manoranjan Padhy)\nChief General Manager",
-   "ai": {
-    "gist": "The Reserve Bank of India has repealed the 2025 guidelines on Urban Co-operative Banks (Licensing, Scheduling and Regulatory Classification) and replaced them with the 2026 guidelines, while safeguarding prior actions, approvals, rights, and liabilities under the repealed guidelines.",
-    "applies_to": [
-     "Urban Co-operative Banks"
-    ],
-    "deadlines": [],
-    "actions": [],
-    "src": "0e427ed16d5f",
     "v": 1
    }
   }
