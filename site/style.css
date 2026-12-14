@@ -225,3 +225,10 @@ select {
 .item-head .meta, .item-head .gist { margin-left: 40px; }
 /* keep the header clear of the clock and camera cutout when opened from the home screen */
 @media (display-mode: standalone) { body { padding-top: max(env(safe-area-inset-top), 50px); } }
+
+/* ---------- slides + email ---------- */
+.share-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.pill-btn { display: inline-flex; align-items: center; gap: 7px; }
+.pill-btn.sm { padding: 7px 12px; font-size: 13px; }
+.actions.share { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+#deckBtn { background: linear-gradient(135deg, rgba(255, 210, 63, 0.28), rgba(255, 61, 78, 0.22)); border-color: rgba(255, 210, 63, 0.45); }

@@ -38,6 +38,11 @@
     return /^briefing\.(mp3|m4a|wav)(\?v=[A-Za-z0-9_-]{1,40})?$/.test(path || '') ? path : '';
   }
 
+  function safeItemFile(path, dir, ext) {
+    const re = new RegExp('^' + dir + '/[A-Za-z0-9_-]{4,40}\\.(' + ext + ')(\\?v=[A-Za-z0-9_-]{1,40})?$');
+    return re.test(path || '') ? path : '';
+  }
+
   function day(iso) { return new Date(iso + 'T00:00:00'); }
 
   function niceDate(iso) {
@@ -54,6 +59,20 @@
 
   function getPref(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function setPref(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
+
+  function icon(kind) {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '16'); s.setAttribute('height', '16');
+    s.setAttribute('aria-hidden', 'true');
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '2');
+    p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
+    p.setAttribute('d', kind === 'mail'
+      ? 'M3 6h18v12H3zM3 7l9 6 9-6'
+      : 'M4 4h16v11H4zM8 20l4-5 4 5M8 9h8M8 12h5');
+    s.appendChild(p);
+    return s;
+  }
 
   function chevron() {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -144,7 +163,10 @@
     state.paused = false;
     setPauseIcon();
     $('mini').hidden = !on;
-    if (on) $('nowPlaying').textContent = label;
+    if (on) {
+      $('nowPlaying').textContent = label;
+      $('miniHint').textContent = mode === 'speech' ? 'Phone voice · no sound? turn off silent mode' : 'Now playing';
+    }
   }
 
   function stopAll() {
@@ -153,23 +175,39 @@
     player.removeAttribute('src');
   }
 
+  // Playing a short silent clip first moves iPhone audio to "playback" mode,
+  // so the phone voice can be heard even when the silent switch is on.
+  const unlocker = new Audio('silent.mp3');
+  function unlockAudio() {
+    try { const p = unlocker.play(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ }
+  }
+
   function speak(text, label) {
     if (!synth) { alertLine('Sorry, this phone cannot read aloud.'); return; }
     stopAll();
+    unlockAudio();
     const parts = chunk(text);
     if (!parts.length) return;
-    parts.forEach((p, i) => {
-      const u = new SpeechSynthesisUtterance(p);
-      if (state.voice) { u.voice = state.voice; u.lang = state.voice.lang; } else { u.lang = 'en-IN'; }
-      u.rate = state.rate;
-      if (i === parts.length - 1) u.onend = () => setPlaying(false);
-      synth.speak(u);
-    });
+    const voice = state.voice && synth.getVoices().some((v) => v.voiceURI === state.voice.voiceURI) ? state.voice : null;
     setPlaying(true, label, 'speech');
+    const token = (state.token = (state.token || 0) + 1);
+    // iPhone drops speech queued straight after cancel(), so give it a moment.
+    setTimeout(() => {
+      if (token !== state.token) return;
+      parts.forEach((p, i) => {
+        const u = new SpeechSynthesisUtterance(p);
+        if (voice) { u.voice = voice; u.lang = voice.lang; } else { u.lang = 'en-IN'; }
+        u.rate = state.rate;
+        if (i === parts.length - 1) u.onend = () => { if (token === state.token) setPlaying(false); };
+        synth.speak(u);
+      });
+      if (synth.paused) synth.resume();
+    }, 150);
   }
 
   function playAudio(src, label, fallbackText) {
     stopAll();
+    state.token = (state.token || 0) + 1;
     player.src = src;
     player.playbackRate = state.rate;
     player.onended = () => setPlaying(false);
@@ -338,6 +376,77 @@
     return t;
   }
 
+  // ---------- slides + email ----------
+  const blobs = new Map();
+  function prefetch(url) {
+    if (!url || blobs.has(url)) return;
+    blobs.set(url, fetch(url).then((r) => (r.ok ? r.blob() : null)).catch(() => null));
+  }
+
+  function downloadFile(url, name) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  // Opens the phone's share sheet (Mail, WhatsApp, Outlook, Files...) with the slides attached.
+  async function shareSlides(url, name, title) {
+    prefetch(url);
+    const blob = await blobs.get(url);
+    if (blob && navigator.canShare) {
+      const file = new File([blob], name, { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+      if (navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title }); return; } catch (e) {
+          if (e && e.name === 'AbortError') return;
+        }
+      }
+    }
+    downloadFile(url, name);
+  }
+
+  function emailTo(subject, body) {
+    const b = body.length > 1800 ? body.slice(0, 1790) + '…' : body;
+    window.location.href = 'mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(b);
+  }
+
+  function fileName(title) {
+    return (title.replace(/[^A-Za-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'RBI circular') + '.pptx';
+  }
+
+  function pointsText(it) {
+    const a = it.ai;
+    const lines = [it.title, it.date ? 'Dated ' + niceDate(it.date) : ''];
+    if (a) {
+      lines.push('', 'In short: ' + a.gist);
+      if (a.applies.length) lines.push('Applies to: ' + a.applies.join(', '));
+      if (a.deadlines.length) {
+        lines.push('', 'Key dates:');
+        a.deadlines.forEach((dl) => lines.push('- ' + whenLabel(dl) + ': ' + dl.what));
+      }
+      if (a.actions.length) {
+        lines.push('', 'What to do:');
+        a.actions.forEach((x) => lines.push('- ' + x.text));
+      }
+    }
+    if (it.link) lines.push('', 'Circular: ' + it.link);
+    lines.push('', 'AI summary from the RBI Updates app. Please check the official circular before acting.');
+    return lines.filter((l, i, arr) => !(l === '' && arr[i - 1] === '')).join('\n');
+  }
+
+  function summaryText(d) {
+    const lines = ["RBI updates: today's briefing", '', d.briefing.text, ''];
+    d.items.slice(0, 10).forEach((it, i) => {
+      lines.push((i + 1) + '. ' + it.title + (it.date ? ' (' + shortDate(it.date) + ')' : ''));
+      if (it.ai) lines.push('   ' + it.ai.gist);
+    });
+    lines.push('', 'AI summary from the RBI Updates app. Please check the official circulars before acting.');
+    return lines.join('\n');
+  }
+
   function point(whenText, text, quote) {
     const p = el('div', 'point');
     const head = el('div', 'point-head');
@@ -369,7 +478,10 @@
     if (a) {
       const k = el('button', 'pill-btn primary', '▶︎ Key points');
       k.type = 'button';
-      k.addEventListener('click', () => speak(breakdownSpeech(it), it.title));
+      k.addEventListener('click', () => {
+        if (it.audio) playAudio(it.audio, it.title + ' · key points', breakdownSpeech(it));
+        else speak(breakdownSpeech(it), it.title + ' · key points');
+      });
       acts.appendChild(k);
     }
     const full = el('button', 'pill-btn' + (a ? '' : ' primary'), '▶︎ Full circular');
@@ -387,6 +499,22 @@
       acts.appendChild(l);
     }
     body.appendChild(acts);
+
+    const share = el('div', 'actions share');
+    if (it.slides) {
+      prefetch(it.slides);
+      const sb = el('button', 'pill-btn sm', 'Slides');
+      sb.type = 'button';
+      sb.prepend(icon('slides'));
+      sb.addEventListener('click', () => shareSlides(it.slides, fileName(it.title), it.title));
+      share.appendChild(sb);
+    }
+    const eb = el('button', 'pill-btn sm', 'Email');
+    eb.type = 'button';
+    eb.prepend(icon('mail'));
+    eb.addEventListener('click', () => emailTo('RBI circular: ' + it.title, pointsText(it)));
+    share.appendChild(eb);
+    body.appendChild(share);
     return body;
   }
 
@@ -480,12 +608,17 @@
       link: safeLink(str(it.link, 500)),
       text: str(it.text, 60000),
       ai: cleanAi(it.ai),
+      audio: safeItemFile(str(it.audio, 120), 'audio', 'mp3|wav'),
+      slides: safeItemFile(str(it.slides, 120), 'slides', 'pptx'),
     })).filter((it) => it.title);
+    const dk = d.deck && typeof d.deck === 'object' ? d.deck : {};
+    const deck = /^slides\/latest\.pptx(\?v=[A-Za-z0-9_-]{1,40})?$/.test(str(dk.file, 80)) ? str(dk.file, 80) : '';
     const b = d.briefing && typeof d.briefing === 'object' ? d.briefing : {};
     return {
       updated: str(d.updated, 40),
       briefing: { kind: b.kind === 'ai' ? 'ai' : 'extract', text: str(b.text, 4000), audio: safeAudio(str(b.audio, 80)) },
       items,
+      deck,
     };
   }
 
@@ -502,6 +635,14 @@
     note.textContent = d.briefing.kind === 'ai'
       ? 'Written by AI. Check the full circular before acting.'
       : 'AI summary unavailable right now, so this reads the opening lines instead.';
+
+    const deckBtn = $('deckBtn');
+    deckBtn.hidden = !d.deck;
+    if (d.deck) {
+      $('deckLabel').textContent = 'Slides · all ' + d.items.filter((x) => x.ai).length;
+      prefetch(d.deck);
+    }
+    $('shareRow').hidden = !hasBrief && !d.deck;
 
     d.items.forEach((it) => { it.topic = topicOf(it); });
     markNew(d.items);
@@ -618,6 +759,14 @@
     const text = 'Here is your RBI briefing, ' + when + '. ' + d.briefing.text;
     if (d.briefing.audio) playAudio(d.briefing.audio, "Today's briefing", text);
     else speak(text, "Today's briefing");
+  });
+  $('deckBtn').addEventListener('click', () => {
+    const d = state.data;
+    if (d && d.deck) shareSlides(d.deck, 'RBI circulars ' + new Date().toISOString().slice(0, 10) + '.pptx', 'Latest RBI circulars');
+  });
+  $('mailBtn').addEventListener('click', () => {
+    const d = state.data;
+    if (d) emailTo("RBI updates: today's briefing", summaryText(d));
   });
   $('pauseBtn').addEventListener('click', togglePause);
   $('stopBtn').addEventListener('click', () => { stopAll(); setPlaying(false); });

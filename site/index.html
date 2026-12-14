@@ -15,7 +15,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <div class="bg" aria-hidden="true">
@@ -59,6 +59,17 @@
     </button>
     <p id="aiNote" class="fine" hidden></p>
 
+    <div id="shareRow" class="share-row" hidden>
+      <button id="deckBtn" class="pill-btn" type="button" hidden>
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 4h16v11H4zM8 20l4-5 4 5M8 9h8M8 12h5"/></svg>
+        <span id="deckLabel">Slides</span>
+      </button>
+      <button id="mailBtn" class="pill-btn" type="button">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 6h18v12H3zM3 7l9 6 9-6"/></svg>
+        <span>Email summary</span>
+      </button>
+    </div>
+
     <div class="tabs" role="tablist" aria-label="View">
       <button id="tabList" class="tab" type="button" role="tab" aria-selected="true">Circulars</button>
       <button id="tabDates" class="tab" type="button" role="tab" aria-selected="false">Key dates <span id="datesCount"></span></button>
@@ -82,7 +93,7 @@
 
   <div id="mini" class="mini" hidden>
     <div class="mini-text">
-      <small>Now playing</small>
+      <small id="miniHint">Now playing</small>
       <span id="nowPlaying"></span>
     </div>
     <button id="speedBtn" class="mini-btn speed-btn" type="button" aria-label="Change speed">1.0×</button>
@@ -115,6 +126,6 @@
   </div>
 
   <audio id="player" preload="none"></audio>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>
