@@ -578,12 +578,32 @@ def main() -> int:
     except Exception as e:  # breakdowns are a bonus; never block the update
         log(f"WARNING: breakdowns skipped ({type(e).__name__}: {e})")
 
+    # Extras: key-point audio and slides per circular. Never block the update.
+    deck = None
+    try:
+        import extras
+        voice = os.environ.get("GEMINI_TTS_VOICE", "").strip() or "Kore"
+        if not re.fullmatch(r"[A-Za-z]{2,30}", voice):
+            voice = "Kore"
+        try:
+            extras.add_item_audio(items, prev, SITE_DIR, api_key, voice, gemini_tts, log)
+        except Exception as e:
+            log(f"WARNING: key-point audio skipped ({type(e).__name__}: {e})")
+        try:
+            deck = extras.add_slides(items, prev, SITE_DIR, log)
+        except Exception as e:
+            log(f"WARNING: slides skipped ({type(e).__name__}: {e})")
+    except Exception as e:
+        log(f"WARNING: extras unavailable ({type(e).__name__}: {e})")
+
     out = {
         "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "source": FEED_URL,
         "briefing": briefing,
         "items": items,
     }
+    if deck:
+        out["deck"] = deck
     OUT_PATH.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     log(f"Wrote {OUT_PATH.name}")
     return 0
