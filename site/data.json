@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-17T06:06:11+00:00",
+ "updated": "2026-12-17T13:25:32+00:00",
  "source": "https://www.rbi.org.in/notifications_rss.xml",
  "briefing": {
   "kind": "ai",
@@ -344,6 +344,7 @@
     "src": "cdffd0a8f58d",
     "v": 1
    },
+   "audio": "audio/f48c8f12c4904529.mp3?v=ae5b257208b5",
    "slides": "slides/f48c8f12c4904529.pptx?v=47d15ebb7131"
   },
   {
@@ -368,6 +369,7 @@
     "src": "54807c0c8855",
     "v": 1
    },
+   "audio": "audio/7463888ef3d8abcb.mp3?v=1f95d7b6dd3e",
    "slides": "slides/7463888ef3d8abcb.pptx?v=ceab9f59e523"
   },
   {
@@ -413,6 +415,7 @@
     "src": "c102552c6308",
     "v": 1
    },
+   "audio": "audio/2e651e49c9df446c.mp3?v=3e744a55a698",
    "slides": "slides/2e651e49c9df446c.pptx?v=2d99708148f0"
   }
  ],
