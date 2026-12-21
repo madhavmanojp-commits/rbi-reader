@@ -1,20 +1,27 @@
 {
- "updated": "2026-12-21T05:51:50+00:00",
+ "updated": "2026-12-21T15:44:30+00:00",
  "source": "https://www.rbi.org.in/notifications_rss.xml",
  "briefing": {
   "kind": "ai",
-  "text": "Here is your briefing on the five Reserve Bank of India circulars dated December 15, 2026.\n\nFirst, the Rural Co-operative Banks Branch Authorisation Amendment Directions apply to rural co-operative banks and concern branch authorisation. Because no detailed text is provided, you should listen to the full circular for specific changes.\n\nSecond, the Urban Co-operative Banks Branch Authorisation Amendment Directions relate to branch authorisation for urban co-operative banks. The text contains no further details, so please listen to the full circular.\n\nThird, the Regional Rural Banks Branch Authorisation Amendment Directions cover branch authorisation rules for regional rural banks. The specific amendments are not detailed, so you should listen to the full circular.\n\nFourth, the Local Area Banks Branch Authorisation Amendment Directions apply to local area banks regarding branch authorisation. Since the particulars are omitted, you should listen to the full circular for the exact requirements.\n\nFinally, the Payments Banks Branch Authorisation Amendment Directions pertain to branch authorisation for payments banks. As the substantive details are not stated, you should listen to the full circular for key changes.",
+  "text": "Here is your briefing on the recent Reserve Bank of India circulars.\n\nCircular number 1 contains no text data. If you need details on secondary market transactions, she should listen to the full circular.\n\nCircular number 2 is about the Rural Co-operative Banks Branch Authorisation Amendment Directions, 2026. It applies to rural co-operative banks, permitting them to engage Business Correspondents and outlining board oversight roles. These changes come into effect on April 01, 2027.\n\nCircular number 3 covers the Urban Co-operative Banks Branch Authorisation Amendment Directions, 2026. It applies to urban co-operative banks, replacing the Business Facilitator and Business Correspondent model rules and updating board review requirements. The effective date is April 01, 2027.\n\nCircular number 4 details the Regional Rural Banks Branch Authorisation Amendment Directions, 2026. It applies to regional rural banks, refining definitions for banking outlets and unbanked rural centres while updating board policies for Business Correspondents. These amendments take effect on April 01, 2027.\n\nCircular number 5 outlines the Local Area Banks Branch Authorisation Amendment Directions, 2026. It applies to local area banks, updating guidelines on banking outlets, unbanked rural centres, and Business Correspondent oversight. The effective date for these changes is April 01, 2027.",
   "covers": [
+   "542076c2fd1e06c4",
    "49a02f239ea0f754",
    "bbfaca5aa1b01c75",
    "105b5fd055e83d47",
-   "846d328f53dff2db",
-   "905d61b358fb9a6c"
+   "846d328f53dff2db"
   ],
-  "audio": "briefing.mp3?v=5cc62157eb08",
-  "audio_hash": "5cc62157eb08"
+  "audio": "briefing.mp3?v=0c293a830d0a",
+  "audio_hash": "0c293a830d0a"
  },
  "items": [
+  {
+   "id": "542076c2fd1e06c4",
+   "title": "Reserve Bank of India (Secondary Market Transactions in Government Securities) Directions, 2026",
+   "date": "2026-12-21",
+   "link": "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13794&Mode=0",
+   "text": ""
+  },
   {
    "id": "49a02f239ea0f754",
    "title": "Reserve Bank of India (Rural Co-operative Banks - Branch Authorisation) Amendment Directions, 2026",
@@ -371,56 +378,10 @@
    },
    "audio": "audio/7463888ef3d8abcb.mp3?v=1f95d7b6dd3e",
    "slides": "slides/7463888ef3d8abcb.pptx?v=ceab9f59e523"
-  },
-  {
-   "id": "2e651e49c9df446c",
-   "title": "Reserve Bank of India (Rural Co-operative Banks – Credit Facilities) – Amendment Directions, 2026",
-   "date": "2026-12-10",
-   "link": "https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13784&Mode=0",
-   "text": "RBI/2026-27/329\nDOR.CRE.REC.274/07-01-006/2026-27\n\nDecember 10, 2026\n\nReserve Bank of India (Rural Co-operative Banks – Credit Facilities) – Amendment Directions, 2026\n\nPlease refer to Reserve Bank of India (Rural Co-operative Banks – Credit Facilities) Directions, 2025 (hereinafter referred to as ‘the Directions’).\n\n2. On a review and in exercise of the powers conferred by the Sections 21 and 35A read with Section 56 of the Banking Regulation Act, 1949; and all other enabling provisions / laws in this regard, the Reserve Bank of India being satisfied that it is necessary and expedient in the public interest so to do, hereby issues the Amendment Directions hereinafter specified.\n\n3. The Amendment Directions modifies the Directions as under:\n\n3(1) In ‘Chapter VI – Housing Loan’ of the Directions, the following modifications shall be effected:-\n\n(i) Section D “Period of Loan” shall be replaced as under:\n\nD. Tenor of and moratorium on Housing Loan\n\n(ii) Paragraph 64 shall be substituted with the following paragraph:\n\n64. (1) The tenor of housing loans extended by an RCB with deposits upto ₹1000 crore as on March 31 of the preceding financial year, shall not exceed 20 years, including any moratorium period. Moratorium period in housing loans for these RCBs may be permitted upto the date of completion of construction, subject to a maximum of 24 months from the date of first disbursement of the loan.\n\n(2) Other RCBs are permitted to determine the tenor of housing loans, including moratorium periods, as per their Board-approved policies.\n\n(3) Moratorium may be allowed only in cases of housing loans extended for under construction houses. Consequently, moratorium shall not be allowed in loans for acquisition of completed houses.\n\n(4) The credit policy of a RCB should, at a minimum, specify risk management and pricing strategies for housing loans considering inter alia the life expectancy of the borrower and the relatively longer duration of these exposures.\n\n(5) The instalments should be fixed on a realistic basis taking into account the repaying capacity of the borrower.\n\n(iii) Section E. “Graduated Instalments” and paragraphs 65 to 68 shall be deleted.\n\n(iv) A new paragraph 68A shall be inserted as below:\n\n68A. Loans for repairs / additions / alterations\n\n(1) A RCB may extend additional finance to carry out alterations and repairs to house / flat already financed by them. In the case of individuals, who might have raised funds for construction / acquisition of accommodation from other sources and need supplementary finance, banks may extend credit after obtaining pari passu or second mortgage charge in their favour over the property already mortgaged in favour of other lenders, and / or against such other security as they may deem appropriate.\n\n(2) A RCB may also extend need-based credit to owner of houses / flats for repairs, additions, alterations, etc., whether it is owner occupied or tenant occupied after obtaining such security as the bank may deem appropriate. It should satisfy themselves regarding the estimated cost of repairs, additions, etc. having regard to the extent of such repairs or additions, materials to be used, cost of labour and other charges and after obtaining certificate/s from qualified engineers / architects in respect thereof.\n\n(3) Loans sanctioned in terms of this paragraph shall be subject to the following limits:\n\n(i) if the loan is secured by the housing property under repair/additions, it may be sanctioned within the limits permitted for housing purposes as prescribed under paragraph 7(2) of the Reserve Bank of India (Rural Co-operative Banks – Concentration Risk Management) Directions, 2026.\n\n(ii) If the loan is not secured by the mortgage of the house or any other acceptable security, it shall be subject to the limits for Unsecured advances as prescribed in paragraph 8(5)(ii) of the Reserve Bank of India (Rural Co-operative Banks – Concentration Risk Management) Directions, 2026.\n\n(v) The words “Act and the rules framed thereunder.” appearing in the beginning of the paragraph 71 shall be deleted.\n\n(vi) Paragraph 73 shall be substituted with the following paragraph:\n\n73. For exposure limits on housing loans to individuals, RCBs may refer to paragraph 7(2) of the Reserve Bank of India (Rural Co-operative Banks – Concentration Risk Management) Directions, 2026\n\n(vii) In Paragraph 77, the words “aggregate housing finance limit of 5 per cent of their total assets” shall be replaced with “aggregate limit for credit exposure to real estate sector as mentioned under paragraph 8(4) of the Reserve Bank of India (Rural Co-operative Banks – Concentration Risk Management) Directions, 2026”. The note appearing at the end of the paragraph 77 shall be deleted.\n\n3(2). In ‘Chapter VIII - Other Instructions on Credit Facilities’ of the Directions, the following modifications shall be effected:-\n\n(i) Section E “Prior authorisation from NABARD”, paragraph 118 and Annex III shall be deleted.\n\n4. The above amendments shall come into force from April 1, 2027.\n\n(Vaibhav Chaturvedi)\nChief General Manager",
-   "ai": {
-    "gist": "RBI has amended the credit facility norms for Rural Co-operative Banks, specifying housing loan tenor and moratorium rules, guidelines for home repair/addition loans, and aligning limits with Concentration Risk Management Directions.",
-    "applies_to": [
-     "Rural Co-operative Banks"
-    ],
-    "deadlines": [
-     {
-      "date": "2027-04-01",
-      "what": "The amendment directions come into force.",
-      "quote": "The above amendments shall come into force from April 1, 2027."
-     }
-    ],
-    "actions": [
-     {
-      "text": "Cap the tenor of housing loans (including any moratorium) at 20 years for RCBs with deposits up to ₹1000 crore as of March 31 of the preceding financial year.",
-      "quote": "The tenor of housing loans extended by an RCB with deposits upto ₹1000 crore as on March 31 of the preceding financial year, shall not exceed 20 years, including any moratorium period."
-     },
-     {
-      "text": "Permit moratoriums only for housing loans granted for under-construction houses, and disallow moratoriums for the acquisition of completed houses.",
-      "quote": "Moratorium may be allowed only in cases of housing loans extended for under construction houses. Consequently, moratorium shall not be allowed in loans for acquisition of completed houses."
-     },
-     {
-      "text": "Include risk management and pricing strategies for housing loans in the credit policy, considering borrower life expectancy and loan duration.",
-      "quote": "The credit policy of a RCB should, at a minimum, specify risk management and pricing strategies for housing loans considering inter alia the life expectancy of the borrower and the relatively longer duration of these exposures."
-     },
-     {
-      "text": "Set loan repayment instalments realistically based on the repaying capacity of the borrower.",
-      "quote": "The instalments should be fixed on a realistic basis taking into account the repaying capacity of the borrower."
-     },
-     {
-      "text": "Verify the estimated cost of repairs or additions using certificates from qualified engineers or architects before extending repair credit.",
-      "quote": "It should satisfy themselves regarding the estimated cost of repairs, additions, etc. having regard to the extent of such repairs or additions, materials to be used, cost of labour and other charges and after obtaining certificate/s from qualified engineers / architects in respect thereof."
-     }
-    ],
-    "src": "c102552c6308",
-    "v": 1
-   },
-   "audio": "audio/2e651e49c9df446c.mp3?v=3e744a55a698",
-   "slides": "slides/2e651e49c9df446c.pptx?v=2d99708148f0"
   }
  ],
  "deck": {
-  "file": "slides/latest.pptx?v=4092b65a809e",
-  "count": 10
+  "file": "slides/latest.pptx?v=8ba0d251c0df",
+  "count": 9
  }
 }
